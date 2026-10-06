@@ -23,6 +23,39 @@
 /* 依赖对不上时，连顶上那条斜纹带都变红 —— 切到别的部位也看得见还有事没办 */
 .tape.bad{background:repeating-linear-gradient(-45deg,var(--err) 0 6px,#22090A 6px 12px)}
 
+/* 装配示意图的配色（bot.js bDummy）。只有莱茵生命这种白底皮肤要改：
+   不设变量时走 bDummy 里的回退值（深色那套），设了就整张换成"白卡 + 描边"，
+   不然白底上立着一整块黑剪影。状态语义不变：灰虚线=默认 · 青=你做的 · 红=依赖对不上 */
+:root[data-theme="rhine"]{
+  --bd-f:#F1EFE9;--bd-s:var(--ink-3);--bd-guide:var(--line);
+  --bd-cus-f:#DCE5E1;--bd-cus-s:var(--tech);
+  --bd-bad-f:#EFDCD6;--bd-bad-s:var(--err);
+  /* 衣柜卡片的占位美术（bot.js bDraw）：浅纸底 + 暖灰剪影，照参考里那排象牙色档案盒的明度 */
+  --bp-bg:#E6E2DB;--bp-st:rgba(25,28,22,.035);--bp-id:#A8A296;--bp-hl:#CBC5BA;
+  --bp-t0:#D4CFC5;--bp-t1:#CCC6BB;--bp-t2:#C3BDB1;--bp-h0:#A39D91;--bp-h1:#969083;--bp-h2:#8A8477}
+
+/* 莱茵：服装页其余写死深色的零件。深青框 #1E4A47 一律换回 --tech；黑色半透明角标换纸色；
+   挂牌的平行四边形切角取消（莱茵是正交直角）；扫描线从青光换成极淡的墨。
+   ⚠️ .btcard.on / .btall.on 这些状态变体要跟着重写，不然会被常态那条盖掉 */
+:root[data-theme="rhine"] .btport::after{background:linear-gradient(180deg,transparent 0,rgba(37,40,32,.02) 45%,
+    rgba(37,40,32,.08) 50%,rgba(37,40,32,.02) 55%,transparent 100%);background-size:100% 240%;background-repeat:no-repeat}
+:root[data-theme="rhine"] .btband{background:#F3E3DE;color:#7A2E22}
+:root[data-theme="rhine"] .bttile.cus{border-color:var(--tech)}
+:root[data-theme="rhine"] .btgrp.bad .bttile.cus{border-color:var(--err)}
+:root[data-theme="rhine"] .bttile.def b{background:rgba(237,235,228,.92);color:var(--ink-3)}
+:root[data-theme="rhine"] .bttab{clip-path:none}
+:root[data-theme="rhine"] .bttab:hover{box-shadow:inset 0 -2px 0 var(--ink-3)}
+:root[data-theme="rhine"] .btchip{box-shadow:inset 0 0 0 1px var(--tech)}
+:root[data-theme="rhine"] .btcards{background-image:linear-gradient(rgba(25,28,22,.03) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(25,28,22,.03) 1px,transparent 1px)}
+:root[data-theme="rhine"] .btcard{border-color:var(--line-2)}
+:root[data-theme="rhine"] .btcard:hover{border-color:var(--ink);box-shadow:0 10px 30px rgba(99,81,58,.16)}
+:root[data-theme="rhine"] .btcard.on{border-color:var(--ink)}
+:root[data-theme="rhine"] .btsrc{background:rgba(237,235,228,.9)}
+:root[data-theme="rhine"] .btall{box-shadow:inset 0 0 0 1px var(--tech)}
+:root[data-theme="rhine"] .btall:hover{color:#F1FAF9}
+:root[data-theme="rhine"] .btall.on{box-shadow:inset 0 0 0 1px var(--line);color:var(--ink-3)}
+
 /* ══ 工作区：左装配台 / 右衣柜 ══ */
 .btwork{flex:1 1 auto;min-height:0;display:flex}
 .btsplit{flex:0 0 auto;width:1px;background:var(--line);position:relative}

@@ -277,11 +277,12 @@ function aDraw() {
 /* 商人头像。
    剪影**永远先画上**，真图盖在它上面 —— 这样图没取到时下面就是剪影，不会闪一下空框。
    图的来源见服务端 /avimg：先找作者自己那张（base.json 的 avatar 指的图，一般在模组 res\ 里），
-   再退回 SPT 自带的 12 张（文件名就是商人 id）。两处都没有就 404，onerror 里记下来别再要。 */
+   再退回 SPT 自带的 12 张（文件名就是商人 id）。两处都没有就 404，onerror 里记下来别再要。
+   剪影的两个颜色走 style + 带回退值的 --as-sil-*（回退值就是深色那套；莱茵在 assort.css 里改成浅的）。 */
 function aFace(id) {
-  const sil = `<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#101216"/>
+  const sil = `<svg viewBox="0 0 100 100"><rect width="100" height="100" style="fill:var(--as-sil-bg,#101216)"/>
     <path d="M0 100L100 0M-20 100L100 -20" stroke="rgba(255,255,255,.03)" stroke-width="8"/>
-    <circle cx="50" cy="38" r="18" fill="#3A414A"/><path d="M20 100a30 30 0 0 1 60 0z" fill="#3A414A"/></svg>`;
+    <circle cx="50" cy="38" r="18" style="fill:var(--as-sil-fg,#3A414A)"/><path d="M20 100a30 30 0 0 1 60 0z" style="fill:var(--as-sil-fg,#3A414A)"/></svg>`;
   return sil + (id && !aAvBad[id] ? `<img class="asav" src="${aAvatar(id)}" alt="" data-av="${esc(id)}">` : "");
 }
 

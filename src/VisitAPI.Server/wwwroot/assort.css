@@ -48,7 +48,7 @@
 .astabs>:first-child{background:var(--e-panel);color:var(--e-ink);font-weight:600;
   box-shadow:inset 0 2px 0 var(--e-hot)}
 .astabs button{cursor:var(--cur-p)}
-.astabs button:hover{color:var(--y);background:rgba(242,226,5,.06);box-shadow:inset 0 -2px 0 var(--y)}
+.astabs button:hover{color:var(--y);background:rgba(var(--y-rgb),.06);box-shadow:inset 0 -2px 0 var(--y)}
 
 /* ② 商人条：**只显示当前在编的那个**（换商人走数据头上那颗按钮）。
    一排商人卡试过，Tech Leader 要求改回来 —— 这一页一次只编一份货架，
@@ -155,7 +155,7 @@
 
 /* 鼠标停在空格子上时亮出来的虚框 —— 「点空格子能加商品」得看得见才算数 */
 .asghost{position:absolute;pointer-events:none;z-index:5;display:none;
-  box-shadow:inset 0 0 0 1px var(--y);background:rgba(242,226,5,.07)}
+  box-shadow:inset 0 0 0 1px var(--y);background:rgba(var(--y-rgb),.07)}
 .asghost.on{display:block}
 .asghost::after{content:"＋";position:absolute;inset:0;display:flex;align-items:center;
   justify-content:center;font:16px/1 var(--mono);color:var(--y);opacity:.8}
@@ -207,6 +207,39 @@
 .asbang{position:absolute;right:3px;top:2px;font:12px/1 var(--mono);color:var(--o);
   text-shadow:0 1px 2px #000;cursor:var(--cur-p)}
 .asnone{grid-column:1/-1;padding:1.4rem .6rem;font:11.5px/2 var(--mono);color:var(--ink-3)}
+
+/* ── 莱茵生命：货架墙换皮 ──
+   深色 / 明亮里这面墙保持游戏原生那种黑（见文件头）；莱茵这套按作者要求一起换：
+   墙＝比纸深一档的暖灰 + 发丝格线，瓦片＝象牙白小卡（参考终端里那一排排象牙色档案盒），
+   选中＝2px 墨框 + 墨色角括号（--y 在莱茵里就是墨）。分类图标原本是白剪影，压成墨色才看得见。
+   忠诚等级的明度阶梯反过来：浅底上"越高越深"。
+   ⚠️ 选择器带 :root[data-theme]，比上面的原规则重一截 —— .on / .bad / .inf / .few 这些状态变体要跟着重写一遍，
+      不然会被常态那条盖掉。 */
+:root[data-theme="rhine"]{--as-sil-bg:#DCD7CD;--as-sil-fg:#B4AEA3}   /* 商人头像剪影（assort.js aFace），换商人弹窗里也用 */
+:root[data-theme="rhine"] .asshelf{--e-tile:#F3F1EB}
+:root[data-theme="rhine"] .astrader{background-image:none}
+:root[data-theme="rhine"] .asface{background:var(--panel-3)}
+:root[data-theme="rhine"] .aswall{background-color:#E2DED6;
+  background-image:linear-gradient(rgba(25,28,22,.07) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(25,28,22,.07) 1px,transparent 1px)}
+:root[data-theme="rhine"] .aswrap2::after{
+  background:linear-gradient(180deg,transparent,rgba(37,40,32,.04) 62%,rgba(37,40,32,.12))}
+:root[data-theme="rhine"] .ascard{box-shadow:inset 0 0 0 1px var(--line-2)}
+:root[data-theme="rhine"] .ascard:hover{background:#FAF8F3}
+:root[data-theme="rhine"] .ascard.on{background:#ECE7DD;box-shadow:inset 0 0 0 2px var(--ink)}
+:root[data-theme="rhine"] .ascard.bad{box-shadow:inset 0 0 0 2px var(--o)}
+:root[data-theme="rhine"] .ascard img{filter:brightness(0);opacity:.62}
+:root[data-theme="rhine"] :is(.aspx,.asqty){color:var(--ink);text-shadow:none}
+:root[data-theme="rhine"] .asqty.inf{color:var(--tech)}
+:root[data-theme="rhine"] .asqty.few{color:var(--o)}
+:root[data-theme="rhine"] .asbang{text-shadow:none}
+:root[data-theme="rhine"] .asll2.l1{background:#DCD7CD;color:#191C16}
+:root[data-theme="rhine"] .asll2.l2{background:#B4AEA3;color:#191C16}
+:root[data-theme="rhine"] .asll2.l3{background:#858073;color:#F0EEE5}
+:root[data-theme="rhine"] .asll2.l4{background:#252820;color:#F0EEE5}
+/* 参数栏的挂牌按钮：平行四边形切角取消（莱茵是正交直角），补一圈发丝框免得和纸面糊在一起 */
+:root[data-theme="rhine"] :is(.asseg,.asllpick) button{clip-path:none;box-shadow:inset 0 0 0 1px var(--line-2)}
+:root[data-theme="rhine"] :is(.asseg,.asllpick) button.on{box-shadow:none}
 /* 图例说明（瓦片上那几个角标各是什么意思）。
    ⚠️ 以前钉在墙底下，横着占满整个预览区、等于从下面切掉一条格子 ——
       Tech Leader 反馈"挡住格子了"，2026-08-11 挪进右边参数栏的末尾。

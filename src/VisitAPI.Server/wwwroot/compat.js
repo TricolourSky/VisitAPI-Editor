@@ -48,7 +48,11 @@ Object.assign(I18N.zh,{
   qe_gate_never_inst:"{0} 节点 <{1}> 的「{2}」永远不会出现：它只在这条任务「进行中」时出现，可这条任务一接下目标就已达成，状态直接是「可提交」。去对话页把这个选项的条件改成「某条任务进行期间」。",
   qe_gate_never_auto:"{0} 节点 <{1}> 的「{2}」永远不会出现：它只在这条任务「可接取」时出现，可这条任务是自动接下的，不会停在那个状态。",
   ch_mailq:"只在有奖励附件时寄信",ch_mailq_d:"开了以后，这一章和它的子任务没有物品附件的信（接取 / 完成 / 失败）一律不寄；带物品奖励的完成信照寄。只管这一章（插件 1.3.5）。",
-  q_mail_quiet:"这封信不会寄出：本章只在有奖励附件时寄信，而这条任务的这类奖励里没有物品。要寄就去章节页关掉「只在有奖励附件时寄信」。"
+  q_mail_quiet:"这封信不会寄出：本章只在有奖励附件时寄信，而这条任务的这类奖励里没有物品。要寄就去章节页关掉「只在有奖励附件时寄信」。",
+  /* 1.3.6：拿到就开始（visitapi.startOnItems）、章节步骤的经验横幅（奖励 isImportant） */
+  q_sec_start:"拿到就开始",q_start_note:"玩家拿到其中任意一件，就自动接下这条任务；它所在的章节还没开的话，先开章节（插件 1.3.6）。",
+  q_a_imp_on:"这一步完成时弹出这条经验",q_a_imp_off:"这一步完成时不弹出",q_rew_imp:"弹横幅",
+  qe_bad_start_item:"「拿到就开始」里的物品 id「{0}」不是 24 位十六进制，插件会跳过它。"
 });
 Object.assign(I18N.en,{
   qe_bot_unknown_type:"BOT type {0} was not found in the offline catalog. If another mod registers it in code, confirm that mod is installed and loads successfully.",
@@ -99,7 +103,11 @@ Object.assign(I18N.en,{
   qe_gate_never_inst:"\"{2}\" in node <{1}> of {0} never shows: it only appears while this quest is Started, but this quest has its objectives done the moment it is accepted and goes straight to Ready to hand in. On the Dialogue page, set the option's condition to \"while a quest is in progress\".",
   qe_gate_never_auto:"\"{2}\" in node <{1}> of {0} never shows: it only appears while this quest is Available, but this quest is accepted automatically and never rests in that status.",
   ch_mailq:"Mail only with reward items",ch_mailq_d:"When on, this chapter and its sub-quests send no letter without item attachments (accept / success / fail); success letters carrying item rewards are still sent. Affects this chapter only (plugin 1.3.5).",
-  q_mail_quiet:"This letter is not sent: the chapter only mails letters with reward items, and this quest has no items in that reward bucket. To send it, turn off \"Mail only with reward items\" on the Chapter page."
+  q_mail_quiet:"This letter is not sent: the chapter only mails letters with reward items, and this quest has no items in that reward bucket. To send it, turn off \"Mail only with reward items\" on the Chapter page.",
+  /* 1.3.6：拿到就开始（visitapi.startOnItems）、章节步骤的经验横幅（奖励 isImportant） */
+  q_sec_start:"Starts on pickup",q_start_note:"Picking up any of these starts this quest; if its chapter hasn't opened yet, the chapter opens first (plugin 1.3.6).",
+  q_a_imp_on:"Show this XP in a banner when the step is done",q_a_imp_off:"Don't show it in a banner",q_rew_imp:"banner",
+  qe_bad_start_item:"Item id \"{0}\" under Starts on pickup isn't 24 hex characters; the plugin skips it."
 });
 
 function compatibilityRows(q){

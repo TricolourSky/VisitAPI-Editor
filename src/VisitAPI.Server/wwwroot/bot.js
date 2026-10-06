@@ -208,41 +208,47 @@ function bPort() {
 /* 装配示意图：没有立绘时顶上来的那张。是张规格图，不是占位画。
    人形本身报状态（红=依赖对不上 · 青=已换成你做的 · 灰虚线=还是默认），
    "当前在看哪个部位"只让引线和标签变黄 —— 让形体也跟着黄的话整张图会成一团黄。
-   人形可以直接点：点哪块切到哪一页。 */
+   人形可以直接点：点哪块切到哪一页。
+   颜色全走 style + 带回退值的 --bd-* 变量：回退值就是深色那套，白底皮肤在 bot.css 里改变量
+   （SVG 的呈现属性不认 var()，所以不能写回 fill="…" / stroke="…"）。 */
 function bDummy() {
-  const S = k => bbad(k) ? "#FF4242" : bcus(k) ? "#3FD0C9" : "#2A2F36";
-  const F = k => bbad(k) ? "#2A1113" : bcus(k) ? "#12292B" : "#1A1D21";
+  const S = k => bbad(k) ? "var(--bd-bad-s,#FF4242)" : bcus(k) ? "var(--bd-cus-s,#3FD0C9)" : "var(--bd-s,#2A2F36)";
+  const F = k => bbad(k) ? "var(--bd-bad-f,#2A1113)" : bcus(k) ? "var(--bd-cus-f,#12292B)" : "var(--bd-f,#1A1D21)";
+  const P = k => ` style="fill:${F(k)};stroke:${S(k)}"`;
   const D = k => bcus(k) || bbad(k) ? "" : ' stroke-dasharray="4 4"';
   const tag = k => bbad(k) ? T("b_mismatch") : bcus(k) ? T("b_iscus_s") : T("b_def_s");
   const lead = (k, x1, y, label) => {
-    const c = k === bTab ? "#F2E205" : S(k);
-    return `<path d="M${x1} ${y}H160" stroke="${c}" stroke-width="1" opacity=".85"/>
-      <path d="M160 ${y - 4}v8" stroke="${c}" stroke-width="1"/>
-      <text x="167" y="${y + 3.5}" fill="${c}" font-family="monospace" font-size="10"
+    /* 颜色写在 style 里：当前部位走 --y 跟着皮肤换主色，而 SVG 的呈现属性不认 var() */
+    const c = k === bTab ? "var(--y)" : S(k);
+    return `<path d="M${x1} ${y}H160" style="stroke:${c}" stroke-width="1" opacity=".85"/>
+      <path d="M160 ${y - 4}v8" style="stroke:${c}" stroke-width="1"/>
+      <text x="167" y="${y + 3.5}" style="fill:${c}" font-family="monospace" font-size="10"
         letter-spacing="1.4">${label} ${esc(tag(k))}</text>`;
   };
   const g = (k, shape) => `<g data-tab="${k}" style="cursor:var(--cur-p)">${shape}</g>`;
-  return `<svg viewBox="0 0 240 356"><path d="M160 40V292" stroke="#23272E" stroke-width="1"/>
-    ${g("head", `<circle cx="90" cy="48" r="28" fill="${F("head")}" stroke="${S("head")}"${D("head")}/>
+  return `<svg viewBox="0 0 240 356"><path d="M160 40V292" style="stroke:var(--bd-guide,#23272E)" stroke-width="1"/>
+    ${g("head", `<circle cx="90" cy="48" r="28"${P("head")}${D("head")}/>
       ${lead("head", 118, 48, "HEAD")}`)}
     ${/* 语音画在头和肩之间那块空地上（喇叭 + 一道声弧），不占别的部位的地盘 */""}
-    ${g("voice", `<path d="M112 70h6l8-6v24l-8-6h-6z" fill="${F("voice")}" stroke="${S("voice")}"${D("voice")}/>
-      <path d="M130 68a9 9 0 0 1 0 20" fill="none" stroke="${S("voice")}"${D("voice")}/>
+    ${g("voice", `<path d="M112 70h6l8-6v24l-8-6h-6z"${P("voice")}${D("voice")}/>
+      <path d="M130 68a9 9 0 0 1 0 20" fill="none" style="stroke:${S("voice")}"${D("voice")}/>
       ${lead("voice", 141, 76, "VOICE")}`)}
-    ${g("body", `<rect x="82" y="74" width="16" height="12" fill="${F("body")}" stroke="${S("body")}"${D("body")}/>
-      <path d="M58 86h64l16 22-16 9v86H58v-86l-16-9z" fill="${F("body")}" stroke="${S("body")}"${D("body")}/>
+    ${g("body", `<rect x="82" y="74" width="16" height="12"${P("body")}${D("body")}/>
+      <path d="M58 86h64l16 22-16 9v86H58v-86l-16-9z"${P("body")}${D("body")}/>
       ${lead("body", 122, 140, "BODY")}`)}
-    ${g("hands", `<rect x="34" y="102" width="20" height="84" fill="${F("hands")}" stroke="${S("hands")}"${D("hands")}/>
-      <rect x="126" y="102" width="20" height="84" fill="${F("hands")}" stroke="${S("hands")}"${D("hands")}/>
+    ${g("hands", `<rect x="34" y="102" width="20" height="84"${P("hands")}${D("hands")}/>
+      <rect x="126" y="102" width="20" height="84"${P("hands")}${D("hands")}/>
       ${lead("hands", 146, 176, "HANDS")}`)}
-    ${g("feet", `<path d="M60 206h60l-7 116H94l-4-72-4 72H67z" fill="${F("feet")}" stroke="${S("feet")}"${D("feet")}/>
+    ${g("feet", `<path d="M60 206h60l-7 116H94l-4-72-4 72H67z"${P("feet")}${D("feet")}/>
       ${lead("feet", 116, 280, "BOTTOM")}`)}
   </svg>`;
 }
 
 /* ── 占位美术 ──
    有预览图就画图；没有就画这个部位的形状。**一律石墨灰阶**：
-   黄留给"当前/主操作"，青留给边框和芯片，往画面里掺色会像衣服上贴了块补丁。 */
+   黄留给"当前/主操作"，青留给边框和芯片，往画面里掺色会像衣服上贴了块补丁。
+   颜色全走 style + 带回退值的 --bp-* 变量：回退值就是深色那套，白底皮肤在 bot.css 里改变量
+   （SVG 的呈现属性不认 var()，所以不能写回 fill="…"）。 */
 const bArt = (id, k, w) => bDraw(bpic(id, w), id, k);
 
 function bDraw(pic, id, k) {
@@ -250,29 +256,30 @@ function bDraw(pic, id, k) {
      鼠标一停就能核，比让人回去数 previews 目录强 */
   if (pic) return `<img src="${bimg(pic)}" alt="" loading="lazy" title="${esc(TF("b_pic_from", pic))}">`;
   let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) & 0xffff;
-  const tone = ["#2C323A", "#333A43", "#3B434D"][h % 3];
+  const ti = h % 3, tone = `var(--bp-t${ti},${["#2C323A", "#333A43", "#3B434D"][ti]})`;
   /* 明度按 id 散开 —— 全用同一个灰的话一屏卡片长得一模一样，看着就"单调" */
-  const hot = ["#6E7783", "#7E8792", "#8C95A0"][(h >> 3) % 3];
+  const hi = (h >> 3) % 3, hot = `var(--bp-h${hi},${["#6E7783", "#7E8792", "#8C95A0"][hi]})`;
+  const F = c => ` style="fill:${c}"`, HL = "var(--bp-hl,#99A2AD)";
   const P = {
-    head: `<circle cx="50" cy="46" r="21" fill="${hot}"/><path d="M29 46a21 21 0 0 1 42 0z" fill="#99A2AD"/>
-      <rect x="40" y="67" width="20" height="10" fill="${tone}"/>`,
-    body: `<path d="M32 26h36l8 12-8 6v34H32V44l-8-6z" fill="${hot}"/><path d="M44 26h12v9H44z" fill="#99A2AD"/>`,
-    hands: `<rect x="18" y="34" width="24" height="34" fill="${hot}"/>
-      <rect x="58" y="34" width="24" height="34" fill="${tone}"/><rect x="18" y="30" width="24" height="6" fill="#99A2AD"/>`,
-    feet: `<path d="M36 22h28l-4 46h-8l-2-27-2 27h-8z" fill="${hot}"/>
-      <rect x="30" y="68" width="18" height="9" fill="#99A2AD"/><rect x="52" y="68" width="18" height="9" fill="#99A2AD"/>`,
+    head: `<circle cx="50" cy="46" r="21"${F(hot)}/><path d="M29 46a21 21 0 0 1 42 0z"${F(HL)}/>
+      <rect x="40" y="67" width="20" height="10"${F(tone)}/>`,
+    body: `<path d="M32 26h36l8 12-8 6v34H32V44l-8-6z"${F(hot)}/><path d="M44 26h12v9H44z"${F(HL)}/>`,
+    hands: `<rect x="18" y="34" width="24" height="34"${F(hot)}/>
+      <rect x="58" y="34" width="24" height="34"${F(tone)}/><rect x="18" y="30" width="24" height="6"${F(HL)}/>`,
+    feet: `<path d="M36 22h28l-4 46h-8l-2-27-2 27h-8z"${F(hot)}/>
+      <rect x="30" y="68" width="18" height="9"${F(HL)}/><rect x="52" y="68" width="18" height="9"${F(HL)}/>`,
     /* 语音没有图可放（作者手里也不会有"声音的截图"），画一段声波 —— 高低按 id 散开，条条不一样 */
     voice: [22, 34, 46, 58, 70].map((x, i) => {
       const h = 8 + ((id.charCodeAt(id.length - 1 - i) || 65) % 5) * 7;
-      return `<rect x="${x}" y="${50 - h}" width="8" height="${h * 2}" fill="${i % 2 ? tone : hot}"/>`;
-    }).join("") + `<rect x="14" y="46" width="72" height="2" fill="#99A2AD" opacity=".5"/>`,
+      return `<rect x="${x}" y="${50 - h}" width="8" height="${h * 2}"${F(i % 2 ? tone : hot)}/>`;
+    }).join("") + `<rect x="14" y="46" width="72" height="2"${F(HL)} opacity=".5"/>`,
   };
   /* 卡片是 3:4 的竖幅，slice 会把左右各切掉一点 —— id 从 x=16 起画才不会被切掉 */
   return `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice">
-    <rect width="100" height="100" fill="#1B1E23"/>
-    <path d="M0 100L100 0M-20 100L100 -20M0 120L120 0" stroke="rgba(255,255,255,.03)" stroke-width="6"/>
+    <rect width="100" height="100"${F("var(--bp-bg,#1B1E23)")}/>
+    <path d="M0 100L100 0M-20 100L100 -20M0 120L120 0" style="stroke:var(--bp-st,rgba(255,255,255,.03))" stroke-width="6"/>
     ${/* 截**尾**不截头：WTT 生成的 id 形如 66cb0100…0012，前 8 位条条一样，截头等于没显示 */""}
-    ${P[k]}<text x="16" y="94" fill="#454C55" font-family="monospace" font-size="7">${esc(id.slice(-8))}</text></svg>`;
+    ${P[k]}<text x="16" y="94"${F("var(--bp-id,#454C55)")} font-family="monospace" font-size="7">${esc(id.slice(-8))}</text></svg>`;
 }
 
 /* ── 依赖对不上时的红条：说清**是哪两个 · 为什么 · 现在各是什么**，不是一句"不匹配" ── */

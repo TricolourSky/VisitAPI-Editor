@@ -26,6 +26,10 @@
    ══════════════════════════════════════════════════════════════════════ */
 :root{
   --y:#F2E205;--y-ink:#141306;--y-dim:#9A9105;
+  /* 主色的 RGB 三元组，专给半透明的光晕/底色用（rgba(var(--y-rgb),.3)）。
+     原来这些地方直接写死 rgba(242,226,5,…)，换了主色的皮肤就会冒出一圈终末地黄。
+     明亮主题故意不覆盖它：它的光晕一直就是这个值，保持原样 */
+  --y-rgb:242,226,5;
   --o:#FF6A12;--tech:#3FD0C9;--err:#FF4242;--ok:#7BD86A;
   /* 机壳：浅色斜切面板 */
   --chrome:#E7E7E4;--chrome-2:#CBCBC6;--chrome-ink:#141619;--chrome-line:#A8A8A2;
@@ -49,6 +53,45 @@
   --y:#E8D800;--y-ink:#141306;--o:#D9540A;--tech:#12817A;--err:#C0322F;--ok:#2C7A44;
   --grid-1:rgba(15,17,20,.08);--grid-2:rgba(15,17,20,.03);
   --node-bg:#F5F3ED;--graph-bg:#D6D2C8;
+  color-scheme:light;
+}
+/* ══════════════════════════════════════════════════════════════════════
+   RHINE LAB TERMINAL — 明日方舟·莱茵生命终端皮肤（设置页「主题」第三档）
+
+   对照的是《莱茵生命：Access》那套档案终端（社区复刻 RhineLabUI / Rhine Music 照原片逐帧校过）。
+   第一版走错了方向：以为莱茵＝橙色 + 三色彩条，满屏橙块、赭黄卡头、彩条饰带，吵得像终末地换了个色。
+   原片其实几乎是单色的，味道全在"克制"：
+     ① 纸面：骨白暖灰底（#E8E5E1），面板只比底亮一线，靠亮边 + 暖调大柔影浮起来，不靠描框
+     ② 墨：近黑带一点橄榄（#252820）。当前/主操作＝反白黑块（参考的 SAVE ARCHIVE、选中的主题按钮），
+        所以 --y 在这套里是"墨"不是"彩"；--y-ink 是纸色
+     ③ 色只当信号：铜（--o）＝要注意，橄榄绿＝好了，砖红＝出错，灰青＝你自己做的。没有装饰色
+     ④ 排字：粗黑几何字做标题、字距收紧；小标签全大写、字距拉开，常配"/ 中文"；
+        原片用 MiSans，没装就按回退链落到 Segoe UI Variable / 微软雅黑
+     ⑤ 结构：发丝线 + 2px 墨线 + 留白；正交直角（--sk:0）；选中用"长短竖线刻度"，不用色块发光
+   组件规则一律写在 <style> 末尾那块 RHINE 覆盖里，这里只放令牌。
+   ══════════════════════════════════════════════════════════════════════ */
+:root[data-theme="rhine"]{
+  --y:#252820;--y-ink:#F0EEE5;--y-dim:#4B4A3B;--y-rgb:37,40,32;
+  --o:#A0692F;--tech:#4A7C76;--err:#A8402F;--ok:#4F6B3A;
+  --chrome:transparent;--chrome-2:#E0DCD4;--chrome-ink:#191C16;--chrome-line:#B4AEA3;
+  --ground:#E8E5E1;--panel:#EDEBE4;--panel-2:#E9E6E0;--panel-3:#E0DCD4;
+  --line:#CFCAC0;--line-2:#B4AEA3;
+  --ink:#191C16;--ink-2:#5A584E;--ink-3:#858073;
+  --grid-1:rgba(25,28,22,.06);--grid-2:rgba(25,28,22,.025);
+  --node-bg:#F1EFE9;--graph-bg:#E4E0D9;
+  --sk:0deg;
+  /* 标签字在原片里是无衬线（MiSans 小号大写拉字距），所以 --mono 在这套里也指向无衬线；
+     真要等宽对齐的地方（源码窗、代码片段、路径）走 --code，见末尾覆盖块 */
+  --ui:"MiSans","HarmonyOS Sans SC","Segoe UI Variable Display","Segoe UI","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif;
+  --mono:"MiSans","HarmonyOS Sans SC","Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+  --code:"Cascadia Mono","Consolas","Microsoft YaHei UI",monospace;
+  /* 莱茵专用：亮边、暖调柔影、选区、焦点；回连线（流程图里往回跳的那种）跟 --tech 走 */
+  --rl-edge:#F7F5EE;--rl-shadow:0 26px 95px rgba(99,81,58,.13);--rl-sel:#CBB397;--rl-amber:#A67D48;
+  --edge-back:var(--tech);
+  /* 画布里的游戏对话框：另两套故意保持塔科夫原生配色，莱茵这套也换成纸面（见末尾覆盖块） */
+  --g-ink:#191C16;--g-dim:#858073;--g-gold:#5A584E;--g-hot:#191C16;
+  /* 任务页"顶层标了可选、游戏里照样按主要算"那个警告色（quest.css 的 var(--warn,#e0a030)）：琥珀在浅底上太虚，用铜 */
+  --warn:#A0692F;
   color-scheme:light;
 }
 *{box-sizing:border-box;margin:0;padding:0}
@@ -138,10 +181,10 @@ svg{display:block}
 .nitem:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 6px 16px rgba(0,0,0,.55)}
 .nitem:active{box-shadow:inset 0 3px 7px rgba(0,0,0,.45);transform:translateY(1px)}
 .nitem[aria-current="true"]{background:var(--y);color:var(--y-ink);box-shadow:none}
-.nitem[aria-current="true"]:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 6px 18px rgba(242,226,5,.28)}
+.nitem[aria-current="true"]:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 6px 18px rgba(var(--y-rgb),.28)}
 /* 当前项右侧探出的黄条，把选中钉进内容区 */
 .nitem[aria-current="true"]::after{content:"";position:absolute;right:-14px;top:0;bottom:0;width:5px;
-  background:var(--y);box-shadow:0 0 14px rgba(242,226,5,.6)}
+  background:var(--y);box-shadow:0 0 14px rgba(var(--y-rgb),.6)}
 .nitem:focus-visible{outline:2px solid var(--o);outline-offset:2px}
 
 .main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;overflow:hidden;position:relative}
@@ -273,9 +316,9 @@ svg{display:block}
 .btn:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 6px 16px rgba(0,0,0,.5)}
 .btn:active{box-shadow:inset 0 3px 7px rgba(0,0,0,.4);transform:skewX(var(--sk)) translateY(1px)}
 .btn.pri{background:var(--y)}
-.btn.pri:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 6px 18px rgba(242,226,5,.34)}
+.btn.pri:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 6px 18px rgba(var(--y-rgb),.34)}
 .btn.ghost{background:transparent;color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--line-2)}
-.btn.ghost:hover{color:var(--y);background:rgba(242,226,5,.06);
+.btn.ghost:hover{color:var(--y);background:rgba(var(--y-rgb),.06);
   box-shadow:inset 0 0 0 1px var(--y),0 5px 14px rgba(0,0,0,.45)}
 .saved{font:10px/1 var(--mono);color:var(--ink-3)}
 .saved.hot{color:var(--ok)}.saved.dirty{color:var(--y)}
@@ -433,14 +476,14 @@ svg{display:block}
 .gtools button:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.85),0 5px 13px rgba(0,0,0,.55)}
 .gtools button:active{box-shadow:inset 0 3px 7px rgba(0,0,0,.45);transform:translateY(1px)}
 .gtools button.pri{background:var(--y);color:var(--y-ink);box-shadow:none}
-.gtools button.pri:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 5px 14px rgba(242,226,5,.3)}
+.gtools button.pri:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 5px 14px rgba(var(--y-rgb),.3)}
 .gtools .sep{width:24px;height:1px;background:var(--line-2);margin:.3rem 0}
 .ghint{display:none}
 
 /* 节点卡：顶部规格条 + 右侧型号码，照实物卡片的做法 */
 .gnode{position:absolute;width:200px;background:var(--node-bg);
   box-shadow:0 0 0 1px var(--line-2),0 5px 16px rgba(0,0,0,.42);overflow:hidden;user-select:none}
-.gnode[data-cur="1"]{box-shadow:0 0 0 2px var(--y),0 0 22px rgba(242,226,5,.28)}
+.gnode[data-cur="1"]{box-shadow:0 0 0 2px var(--y),0 0 22px rgba(var(--y-rgb),.28)}
 .gnode.orphan{opacity:.42}
 .ghead{padding:.24rem .45rem .24rem .5rem;font:10.5px/1.4 var(--mono);letter-spacing:.03em;
   color:var(--ink);cursor:var(--cur-gb);background:var(--panel-3);border-bottom:1px solid var(--line);
@@ -458,7 +501,7 @@ svg{display:block}
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .grow{position:relative;display:flex;align-items:center;gap:.3rem;padding:.11rem .5rem;
   font-size:10.5px;color:var(--ink-2);height:19px}
-.grow:hover{background:rgba(242,226,5,.12);color:var(--ink)}
+.grow:hover{background:rgba(var(--y-rgb),.12);color:var(--ink)}
 .grow .t{flex:1 1 auto;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .grow .rsv{font:8.5px/1 var(--mono);color:var(--ink-3);border:1px solid var(--line-2);padding:0 .18rem}
 .grow .q{font:8.5px/1.5 var(--mono);color:var(--y-ink);background:var(--y);padding:0 .22rem;font-weight:700}
@@ -668,8 +711,8 @@ svg{display:block}
 .abkind{display:inline-block;font:8.5px/1 var(--mono);letter-spacing:.2em;font-weight:700;
   text-transform:uppercase;padding:.28rem .5rem;transform:skewX(var(--sk));
   color:#08201F;background:var(--tech)}
-/* 明亮主题的 --tech 是深青，深色字压在上面几乎看不见，得反过来 */
-:root[data-theme="light"] .abkind{color:#F1FAF9}
+/* 明亮主题的 --tech 是深青，深色字压在上面几乎看不见，得反过来（莱茵同理） */
+:root[data-theme="light"] .abkind,:root[data-theme="rhine"] .abkind{color:#F1FAF9}
 .abkind>span{display:block;transform:skewX(calc(var(--sk) * -1))}
 
 /* 服务端没了时盖住整页。页面关不掉自己，但不能装作还能用 */
@@ -737,6 +780,144 @@ svg{display:block}
 .audplay:hover{background:var(--o);color:#170A03}
 .audempty{color:var(--ink-3);font-size:11.5px;padding:.4rem .1rem}.telem #wsInfo{color:var(--ink-3)} .telem #wsInfo.warn{color:var(--o)}
 .bghint small{display:block;margin-top:.4rem;font-size:11px;opacity:.75;line-height:1.5;max-width:26rem}
+
+/* ══ RHINE：组件覆盖 ══
+   令牌在文件头那块。这里只写"换了令牌还不够"的地方。每一条都能在参考终端里找到出处：
+     · 纸面上的东西不描框：面板＝亮边 + 暖调大柔影；按钮＝发丝框，主操作＝反白黑块
+     · 标签：小黑方点 + 大写拉字距（参考的 ■ SESSION AUTHORIZED、DEPARTMENT / 科室）
+     · 线：发丝线分区，2px 墨线压标题区（参考详情页标题下那根）
+     · 选中：页签是墨字 + 2px 底线，侧脊是"长短竖线刻度"——不发光、不填彩
+   ⚠️ 选择器都带 :root[data-theme="rhine"]，权重比原规则高一截。原规则里有状态变体的
+      （:hover / [aria-current] / [data-cur] / .hot / .bad / .pri），这里要把变体一并重写，
+      不然状态会被常态规则盖掉。 */
+:root[data-theme="rhine"] ::selection{background:var(--rl-sel);color:#151713}
+/* 等宽只留给真要对齐的地方 */
+:root[data-theme="rhine"] :is(.srcwrap textarea,.hpcode,.hpbody code,.abnote code,.tro code,.impane code,
+  .row .lbl span.abpath){font-family:var(--code)}
+
+/* ── 排字：标题粗黑收紧，小标签大写拉开 ── */
+:root[data-theme="rhine"] .hdr h2{font-size:22px;font-weight:800;letter-spacing:-.01em}
+:root[data-theme="rhine"] .setwrap h1{font-size:32px;font-weight:800;letter-spacing:-.01em}
+:root[data-theme="rhine"] .abhead h1{font-weight:800;letter-spacing:-.01em}
+:root[data-theme="rhine"] :is(.hdr .tt i,.setwrap .lede,.abhead .lede,.cart k,.telem){letter-spacing:.14em}
+:root[data-theme="rhine"] .btn{font-weight:600}
+
+/* ── 侧脊：图标直接落在纸面上，没有机壳块。
+      选中＝反白黑块 + 指示槽里一根长墨条；其余每格在槽里留一根短刻度 —— 参考里的"长短竖线刻度" ── */
+:root[data-theme="rhine"] .nav{background:var(--ground);border-right-color:var(--line)}
+:root[data-theme="rhine"] .nav::after{display:none}
+:root[data-theme="rhine"] .nitem{color:var(--ink-3)}
+:root[data-theme="rhine"] .nitem:hover{color:var(--ink);background:var(--panel-3);box-shadow:none}
+:root[data-theme="rhine"] .nitem:active{box-shadow:none}
+:root[data-theme="rhine"] .nitem[aria-current="true"]{color:var(--y-ink);background:var(--y);box-shadow:none}
+:root[data-theme="rhine"] .nitem[aria-current="true"]:hover{background:var(--y-dim);box-shadow:none}
+:root[data-theme="rhine"] .nitem[aria-current="true"]::after{width:3px;right:-9px;background:var(--y);box-shadow:none}
+:root[data-theme="rhine"] .nitem:not([aria-current="true"])::after{content:"";position:absolute;right:-8px;top:50%;
+  width:1px;height:12px;margin-top:-6px;background:var(--line-2)}
+/* 铭牌：∞± 标志 + 拉开字距的 RHINE · LAB（图形由 setTheme() 按 BRAND 填进来） */
+:root[data-theme="rhine"] .mark{background:transparent;color:var(--ink);border-bottom:1px solid var(--line);gap:4px}
+:root[data-theme="rhine"] .mark svg{width:50px;height:auto}
+:root[data-theme="rhine"] .mark i{font:600 7px/1 var(--ui);letter-spacing:.34em;margin-right:-.34em;opacity:.9}
+:root[data-theme="rhine"] .nav .sp::after{content:"POWERED BY RHINE LAB";letter-spacing:.26em}
+
+/* ── 数据头：同纸面，不铺斜纹；黄竖条换成一枚墨方点；头下沿那根饰带换成 2px 墨线。
+      .hot / .bad 是状态，照旧是一根线，只是换成铜 / 砖红 ── */
+:root[data-theme="rhine"] .hdr{background:var(--ground);background-image:none;border-bottom:0}
+:root[data-theme="rhine"] .hdr .slab{width:7px;height:7px;margin:0 .85rem 0 1.25rem}
+:root[data-theme="rhine"] .tape{height:2px;background:var(--ink)}
+:root[data-theme="rhine"] .tape.hot{background:var(--o)}
+:root[data-theme="rhine"] .tape.bad{background:var(--err)}
+:root[data-theme="rhine"] .telem{background:var(--ground)}
+
+/* ── 按钮：透明底 + 发丝框，悬停只把框线加深；主操作是反白黑块（参考的 SAVE ARCHIVE） ── */
+:root[data-theme="rhine"] :is(.btn,.gtools button){box-shadow:inset 0 0 0 1px var(--line-2)}
+:root[data-theme="rhine"] :is(.btn,.gtools button):hover{box-shadow:inset 0 0 0 1px var(--ink)}
+:root[data-theme="rhine"] :is(.btn,.gtools button):active{box-shadow:inset 0 0 0 1px var(--ink);background:var(--panel-3)}
+:root[data-theme="rhine"] :is(.btn.pri,.gtools button.pri){color:var(--y-ink);background:var(--y);box-shadow:none}
+:root[data-theme="rhine"] :is(.btn.pri,.gtools button.pri):hover{background:var(--y-dim);box-shadow:none}
+:root[data-theme="rhine"] .btn.ghost{box-shadow:inset 0 0 0 1px var(--line)}
+:root[data-theme="rhine"] .btn.ghost:hover{color:var(--ink);background:transparent;box-shadow:inset 0 0 0 1px var(--ink)}
+:root[data-theme="rhine"] .btn.warn{color:#FFF8EE;background:var(--o);box-shadow:none}
+
+/* ── 卡片：纸上浮起的一块面板（亮边 + 暖调大柔影），卡头不填色：
+      小墨方点 + 大写标签 + 发丝线；告警卡的方点是铜色，备注卡是灰 ── */
+:root[data-theme="rhine"] :is(.card,.hpcard){background:var(--panel);box-shadow:0 0 0 1px var(--rl-edge),0 14px 50px rgba(99,81,58,.09)}
+:root[data-theme="rhine"] .card{padding:.2rem 1.5rem .2rem}
+:root[data-theme="rhine"] .card>.chead{height:38px;margin:0;padding:0;background:transparent;color:var(--ink);
+  border-bottom:1px solid var(--line);letter-spacing:.16em;font-weight:600}
+:root[data-theme="rhine"] .card>.chead::before{content:"";flex:0 0 auto;width:5px;height:5px;margin-right:.75rem;background:var(--ink)}
+:root[data-theme="rhine"] .card>.chead span{color:var(--ink-3);opacity:1;font-weight:400}
+:root[data-theme="rhine"] :is(.card.alt,.card.note)>.chead{background:transparent;color:var(--ink)}
+:root[data-theme="rhine"] .card.alt>.chead::before{background:var(--o)}
+:root[data-theme="rhine"] .card.note>.chead{color:var(--ink-3)}
+:root[data-theme="rhine"] .card.note>.chead::before{background:var(--line-2)}
+/* 节标题：黄竖条拿掉；右边那根尺子换成"起点一枚墨方点 + 发丝线拉到头"（参考档案页中段那根） */
+:root[data-theme="rhine"] :is(.secline,.abhead) .slab{display:none}
+:root[data-theme="rhine"] .secline .rule{height:7px;
+  background:linear-gradient(var(--ink),var(--ink)) 0 0/7px 7px no-repeat,
+             linear-gradient(var(--line-2),var(--line-2)) 0 50%/100% 1px no-repeat}
+
+/* ── 页签：当前项不填色，墨字 + 底部 2px 墨线（参考的 01 概述 / 02 研究记录） ── */
+:root[data-theme="rhine"] .beat[aria-current="true"]{background:transparent;color:var(--ink);box-shadow:inset 0 -2px 0 var(--ink)}
+:root[data-theme="rhine"] .beat.talk[aria-current="true"]::after{background:var(--ink-3)}
+
+/* ── 浮窗与弹窗：纸面板 + 亮边 + 暖调大柔影；弹窗背后整屏毛玻璃（参考的 ARCHIVE INDEX / SYSTEM SETTINGS）。
+      .ipick（物品/任务图选择器）和 .vpanel（校验面板）住在 quest.css，这里的权重压得过它们 ── */
+:root[data-theme="rhine"] :is(.pop,.qmpop,.tourtip,.vpanel){background:var(--panel);
+  box-shadow:0 0 0 1px var(--rl-edge),0 18px 60px rgba(99,81,58,.16)}
+:root[data-theme="rhine"] :is(.mdbox,.srcwrap,.ipick){background:var(--panel);box-shadow:0 0 0 1px var(--rl-edge),var(--rl-shadow)}
+:root[data-theme="rhine"] :is(.mdhead,.srcwrap header,.ipick header){background:transparent;color:var(--ink)}
+:root[data-theme="rhine"] .mdhead .slab{width:5px;height:5px}
+:root[data-theme="rhine"] .mdwrap{background:rgba(227,224,215,.45);backdrop-filter:blur(18px)}
+:root[data-theme="rhine"] .tourhole{box-shadow:0 0 0 9999px rgba(227,224,215,.66),inset 0 0 0 2px var(--ink)}
+/* 输入框不画框，只留底线；聚焦时底线加粗变墨（参考的检索栏） */
+:root[data-theme="rhine"] :is(.mdin,.pop .fld input,.pop .fld select,.rootin){background:transparent;border:0;
+  box-shadow:inset 0 -1px 0 var(--line-2)}
+:root[data-theme="rhine"] :is(.mdin,.pop .fld input,.rootin):focus{box-shadow:inset 0 -2px 0 var(--ink)}
+
+/* ── 流程图：节点是纸面小卡，当前那张 2px 墨框、不发光；改名框原来是 45% 黑底，压在浅卡上像个洞 ── */
+:root[data-theme="rhine"] .gnode{box-shadow:0 0 0 1px var(--line-2),0 6px 18px rgba(99,81,58,.10)}
+:root[data-theme="rhine"] .gnode[data-cur="1"]{box-shadow:0 0 0 2px var(--ink),0 8px 24px rgba(99,81,58,.16)}
+:root[data-theme="rhine"] .gnode[data-entry="1"] .ghead{color:#FFF8EE}
+:root[data-theme="rhine"] .gnode[data-istrig="1"] .ghead{color:#F1FAF9}
+:root[data-theme="rhine"] .gname{background:var(--panel)}
+:root[data-theme="rhine"] .grow:hover{background:rgba(var(--y-rgb),.06)}
+:root[data-theme="rhine"] .qnode:hover{box-shadow:0 0 0 1px var(--ink-3),0 6px 18px rgba(99,81,58,.14)}
+:root[data-theme="rhine"] .qnode[data-cur="1"]{box-shadow:0 0 0 2px var(--ink),0 8px 24px rgba(99,81,58,.18)}
+:root[data-theme="rhine"] .stage{box-shadow:0 20px 60px rgba(99,81,58,.22)}
+
+/* ── 画布预览：空画布 + 游戏对话框 ──
+      深色 / 明亮里这两样故意保持塔科夫原生的黑；莱茵这套按作者要求一起换皮：
+      空画布换浅纸色斜纹，对话框换磨砂纸面板（铺了背景图时，图从底下透上来，像参考里的毛玻璃盖板）。
+      ⚠️ 只换配色不动版式 —— 对话框的位置、宽度、分行还是照游戏摆的，预览照样能对着游戏看 ── */
+:root[data-theme="rhine"] .stage{background:var(--panel-3)}
+:root[data-theme="rhine"] .stage .bglayer{background-color:#E3DFD8}
+:root[data-theme="rhine"] .stage .bglayer.empty{
+  background-image:repeating-linear-gradient(45deg,#E3DFD8 0 14px,#E8E5DF 14px 28px)}
+:root[data-theme="rhine"] .stage .shade{background:linear-gradient(transparent 55%,rgba(232,229,225,.35))}
+:root[data-theme="rhine"] .gamebox{background:rgba(237,235,228,.88);border:1px solid var(--rl-edge);
+  box-shadow:0 16px 50px rgba(99,81,58,.18);backdrop-filter:blur(14px)}
+:root[data-theme="rhine"] .gwho{border-bottom-color:var(--line);font-weight:600}
+:root[data-theme="rhine"] .gwho::before{content:"";display:inline-block;width:5px;height:5px;margin-right:.65rem;
+  vertical-align:.15em;background:var(--ink)}
+:root[data-theme="rhine"] :is(.npc,.narr,.optrow){border-bottom-color:var(--line)}
+:root[data-theme="rhine"] .narr{color:var(--ink-2)}
+:root[data-theme="rhine"] :is(.npc,.narr,.optrow,.addopt):hover{background:rgba(25,28,22,.04)}
+:root[data-theme="rhine"] :is(.npc,.narr):focus{background:rgba(25,28,22,.06)}
+/* 选项前的小图标是游戏里的白剪影，浅底上压成墨色才看得见 */
+:root[data-theme="rhine"] .ico{filter:brightness(0);opacity:.6}
+:root[data-theme="rhine"] .jump{background:transparent;border-color:var(--line-2)}
+:root[data-theme="rhine"] .jump:hover{background:var(--ink);color:var(--y-ink)}
+:root[data-theme="rhine"] .jump.bad{border-color:var(--err)}
+:root[data-theme="rhine"] .jump.end{border-color:var(--line)}
+/* 动作芯片：原来是暗底上的浅绿 / 浅金 / 浅粉，浅底上换成同色相的深一档 */
+:root[data-theme="rhine"] .chip{color:var(--ok);border-color:var(--line-2)}
+:root[data-theme="rhine"] .chip.g{color:var(--o);border-color:var(--line-2)}
+:root[data-theme="rhine"] .chip.s{color:#8E4F74;border-color:var(--line-2)}
+:root[data-theme="rhine"] .chip.bad{color:var(--err)}
+/* 服务端断线遮罩：另两套是压黑，莱茵压成毛玻璃纸面 */
+:root[data-theme="rhine"] .deadwrap{background:rgba(227,224,215,.6);backdrop-filter:blur(12px)}
+:root[data-theme="rhine"] .deadbox{box-shadow:0 0 0 1px var(--rl-edge),var(--rl-shadow)}
 </style>
 
 <!-- 指针那套放在最前：它只导出 --cur-* 变量和几条元素级兜底，
@@ -1515,13 +1696,14 @@ ab_d_assort:"改商人卖什么、卖多少钱、几级能买。容器类商品�
   ab_n4:"素材放哪",
   ab_n4_d:"背景放 <code>backgrounds\\\\</code>、音频放 <code>audio\\\\</code>，编辑器和游戏通用。",ab_n4_x:"背景图放 <code>&lt;工作区&gt;\\backgrounds</code>，音频放 <code>&lt;工作区&gt;\\audio</code>。在这里选得到的，游戏里就一定读得到——两边认的是同一个目录。",
   set_title:"设置",set_lede:"PREFERENCES · STORED LOCALLY",
-  set_theme:"主题",set_theme_d:"整个界面的明暗配色",
-  set_dark:"深色",set_light:"明亮",
+  set_theme:"主题",set_theme_d:"整个界面的配色和外观",
+  set_theme_x:"<b>深色 / 明亮</b>：终末地工业面板那一套，黄色是主色。<br><b>莱茵生命</b>：仿明日方舟《莱茵生命：Access》里的档案终端——骨白纸面、墨色反白块、细线和粗黑标题，斜切改成直角。装了 MiSans 字体会更像原片。只换外观，功能完全一样",
+  set_dark:"深色",set_light:"明亮",set_rhine:"莱茵生命",
   set_cur:"鼠标指针",set_cur_d:"用这套界面自己的指针；关掉回系统指针。",set_cur_x:"换成这套界面自己的指针（明暗两套自动跟着主题走）。关掉就用系统指针——如果你在用系统的指针放大或高对比度，关掉更合适",
   set_cur_on:"本套",set_cur_off:"系统",
   set_lang_t:"界面语言",set_lang_d:"只影响界面文字，不动你的剧本内容",
   set_note_t:"关于画布里的对话框",
-  set_note_d:"版式照原生对话框，配色改中性黑。",set_note_x:"版式照搬塔科夫原生对话框（说话人条、选项行、跳转标），但配色改成了中性黑——原版的棕黑放在这套界面里太出戏。",
+  set_note_d:"版式照原生对话框，配色跟着主题走。",set_note_x:"版式照搬塔科夫原生对话框（说话人条、选项行、跳转标）。配色在深色 / 明亮主题下是中性黑——原版的棕黑放在这套界面里太出戏；莱茵生命主题下换成磨砂纸面，和整套界面一致。",
   /* ── 任务编辑 ──
      服务端只回码和参数（见 QuestValidator.Issue），人话全在这两张表里。
      这样加一门语言＝加一份表，不用回头改 C#。 */
@@ -2708,13 +2890,14 @@ ab_d_assort:"Change what a trader sells, for how much, and at which level. It al
   ab_n4:"Where media goes",
   ab_n4_d:"Backgrounds in <code>backgrounds\\\\</code>, audio in <code>audio\\\\</code> — editor and game share them.",ab_n4_x:"Backgrounds in <code>&lt;workspace&gt;\\backgrounds</code>, audio in <code>&lt;workspace&gt;\\audio</code>. Anything you can pick here will resolve in game — both sides read the same folder.",
   set_title:"Settings",set_lede:"PREFERENCES · STORED LOCALLY",
-  set_theme:"Theme",set_theme_d:"Light or dark for the whole interface",
-  set_dark:"Dark",set_light:"Light",
+  set_theme:"Theme",set_theme_d:"Colours and look of the whole interface",
+  set_theme_x:"<b>Dark / Light</b>: the Endfield industrial-panel look, with yellow as the main colour.<br><b>Rhine Lab</b>: modelled on the archive terminal in Arknights' “Rhine Lab: Access” — bone-white paper, ink-black inverted blocks, hairlines and heavy titles, square corners instead of slanted ones. Looks closest with the MiSans font installed. Only the look changes; every feature stays the same",
+  set_dark:"Dark",set_light:"Light",set_rhine:"Rhine Lab",
   set_cur:"Mouse cursor",set_cur_d:"Use this console's own cursors; off = system cursor.",set_cur_x:"Use this console's own cursor set (light/dark follows the theme). Turn it off to keep the system cursor — better if you rely on system cursor scaling or high contrast",
   set_cur_on:"Console",set_cur_off:"System",
   set_lang_t:"Interface language",set_lang_d:"Affects UI text only, never your script",
   set_note_t:"About the dialogue box on the canvas",
-  set_note_d:"Native dialogue layout, neutral-black palette.",set_note_x:"Its layout mirrors Tarkov's native dialogue box (speaker bar, option rows, jump tags), but the palette is neutral black — the original brown clashed with this console.",
+  set_note_d:"Native dialogue layout; colours follow the theme.",set_note_x:"Its layout mirrors Tarkov's native dialogue box (speaker bar, option rows, jump tags). In the Dark / Light themes the palette is neutral black — the original brown clashed with this console; in the Rhine Lab theme it becomes frosted paper to match the rest of the interface.",
   qa_no_quest_db:"No quest folder picked yet. It's your call where quests live — pick one below, or type your own path.",
   q_root_title:"Where quests go",
   q_root_note:"The quest editor <b>doesn't need VisitAPI</b> — what it writes are plain SPT quest files. One caveat: <b>SPT won't load quests from an arbitrary folder on its own</b> — a server mod has to read them. VisitAPI-Server reads every quest library under <code>packs\\&lt;name&gt;\\</code> (the release zips call these content packs — same thing) next to itself (the old <code>db\\</code> still works) — a pack is one folder holding its quests, text and images, remove it and it's gone; you can also save into another mod's folder, or just keep them here and write a loader later.",
@@ -3218,11 +3401,22 @@ addEventListener("click",e=>{
 
 /* ══ 偏好：主题 / 指针 / 语言 ══
    全部走 pref()/setPref()（正本在服务端，理由见上面那块注释）。主题写在 <html data-theme> 上，
-   令牌一换整页跟着变，不需要任何组件知道自己现在是深色还是浅色。 */
-let theme=pref("theme")
-  ||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark");
+   令牌一换整页跟着变，不需要任何组件知道自己现在是深色还是浅色。
+   THEMES 是合法值的白名单（加主题时设置页 segTheme 那排按钮也要加一格）：偏好文件里留着认不出的值
+   （从新版退回旧版、手改过文件）就退回跟系统走，免得 <html> 挂一个没有任何样式的主题名。 */
+const THEMES=["dark","light","rhine"];
+let theme=pref("theme");
+if(!THEMES.includes(theme))theme=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";
+/* 皮肤自带的品牌：侧脊铭牌（一段 HTML）+ 标签页标题。不在表里的主题一律是 AIC 那套。
+   莱茵的铭牌是 ∞ 里一加一减的那枚标志，几何是这里手画的简化版：一笔连成的双环 + 加号 + 减号 */
+const BRAND={rhine:{title:"RHINE LAB TERMINAL",
+  mark:`<svg viewBox="0 0 64 30" aria-hidden="true"><path d="M32 15C36 7 43 4 49 4c6 0 11 5 11 11s-5 11-11 11c-6 0-13-3-17-11S21 4 15 4C9 4 4 9 4 15s5 11 11 11c6 0 13-3 17-11z" fill="none" stroke="currentColor" stroke-width="4.2"/><path d="M9.6 13.4h3.8V9.6h3.2v3.8h3.8v3.2h-3.8v3.8h-3.2v-3.8H9.6zM44.6 13.4h8.8v3.2h-8.8z" fill="currentColor"/></svg><i>RHINE · LAB</i>`}};
+const brand=()=>BRAND[theme]||{title:"AIC CONSOLE",mark:"<b>AIC</b><i>V-03</i>"};
 
 function setTheme(v){theme=v;document.documentElement.dataset.theme=v;
+  const b=brand(),m=document.querySelector(".mark");
+  if(m)m.innerHTML=b.mark;
+  document.title=b.title+" — VisitAPI Editor";
   setPref("theme",v);}
 setTheme(theme);
 
@@ -3237,7 +3431,7 @@ setCur(curOn);
 document.documentElement.lang=lang==="zh"?"zh-CN":"en";
 /* 页面骨架里那几个写死的文字（源码窗按钮等）不经过 render()，单独刷 */
 function applyStatic(){
-  document.title=lang==="zh"?"AIC CONSOLE — VisitAPI Editor":"AIC CONSOLE — VisitAPI Editor";
+  document.title=brand().title+" — VisitAPI Editor";
   $("srcTitle").textContent=T("src_title");
   $("srcCopy").firstChild.textContent=T("src_copy");
   $("srcClose").firstChild.textContent=T("src_close");
@@ -3540,34 +3734,65 @@ const qidLabel=q=>!q?T("pick_q"):(qidName(q)?qidName(q)+" · ":"")+q;
 
 /* ══ 壁纸：工程图纸 ══
    不是星空了——这套风格底子是"施工图"：大网格 + 细网格 + 一条缓慢扫过的
-   橙色测量线 + 四角刻度。动的东西只有那一条线，别的全静止，才像仪表不像屏保。 */
+   橙色测量线 + 四角刻度。动的东西只有那一条线，别的全静止，才像仪表不像屏保。
+   莱茵生命换一张纸：不画网格、不画测量线和角括号（那是终末地的施工图语言），
+   改成《莱茵生命：Access》开场授权段那几圈大白环 + 一段墨弧 + 一颗铜点，右下角落款 POWERED BY RHINE LAB ▬。 */
 (function(){const c=$("sky"),x=c.getContext("2d");let t=0,W=0,H=0;
+  /* 一套主题一行：底色渐变 · 细/粗网格 · 测量线（光带/线芯）· 角括号。paper 的整张走 paper()，不用这些 */
+  const SKY={
+    dark:{bg:[[0,"#101216"],[.55,"#0A0B0E"],[1,"#07080A"]],g1:"rgba(255,255,255,.022)",g2:"rgba(255,255,255,.05)",
+      band:"rgba(242,226,5,.12)",line:"rgba(242,226,5,.28)",corner:"rgba(255,255,255,.14)"},
+    light:{bg:[[0,"#D2CEC4"],[1,"#BEBAB0"]],g1:"rgba(20,22,26,.045)",g2:"rgba(20,22,26,.085)",
+      band:"rgba(200,186,0,.18)",line:"rgba(190,176,0,.35)",corner:"rgba(20,22,26,.22)"},
+    rhine:{paper:true}};
+  const PAPER_FONT='"MiSans","HarmonyOS Sans SC","Segoe UI Variable Display","Segoe UI","Microsoft YaHei UI",sans-serif';
   function init(){W=c.width=innerWidth;H=c.height=innerHeight;}
   function grid(step,color){x.strokeStyle=color;x.lineWidth=1;x.beginPath();
     for(let i=step;i<W;i+=step){x.moveTo(i+.5,0);x.lineTo(i+.5,H);}
     for(let j=step;j<H;j+=step){x.moveTo(0,j+.5);x.lineTo(W,j+.5);}x.stroke();}
-  function paint(anim){const light=theme==="light";
-    const g=x.createLinearGradient(0,0,W*.5,H);
-    if(light){g.addColorStop(0,"#D2CEC4");g.addColorStop(1,"#BEBAB0");}
-    else{g.addColorStop(0,"#101216");g.addColorStop(.55,"#0A0B0E");g.addColorStop(1,"#07080A");}
+  /* 莱茵的纸。圆心偏右下：左边大半会被内容盖住，露出来的那几段弧才是要给人看的。
+     动的是两件，都慢到几乎察觉不到：墨弧顺着转，铜点逆着转（原片里黑白双环和橙色节点就是反向走的） */
+  function paper(anim){
+    const g=x.createRadialGradient(W*.55,H*.42,0,W*.55,H*.42,Math.max(W,H)*.8);
+    g.addColorStop(0,"#EFECE7");g.addColorStop(1,"#E0DCD5");
     x.fillStyle=g;x.fillRect(0,0,W,H);
-    grid(28,light?"rgba(20,22,26,.045)":"rgba(255,255,255,.022)");
-    grid(140,light?"rgba(20,22,26,.085)":"rgba(255,255,255,.05)");
+    const cx=W*.72,cy=H*.56,r=Math.min(W,H)*.34,a=anim?t*.0011:0;
+    [[1,16,".5"],[1.5,9,".42"],[2.1,22,".34"]].forEach(([k,w,al])=>{
+      x.strokeStyle="rgba(255,255,255,"+al+")";x.lineWidth=w;x.beginPath();x.arc(cx,cy,r*k,0,Math.PI*2);x.stroke();});
+    x.strokeStyle="rgba(25,28,22,.07)";x.lineWidth=1;
+    [1.25,1.78].forEach(k=>{x.beginPath();x.arc(cx,cy,r*k,0,Math.PI*2);x.stroke();});
+    /* 墨弧压淡：介绍页这种满屏卡片的页面，它只会从卡缝里露出一截，太黑就像一道划痕 */
+    x.strokeStyle="rgba(25,28,22,.26)";x.lineWidth=2;x.beginPath();x.arc(cx,cy,r*1.5,a-1.05,a-.45);x.stroke();
+    const b=2.3-a*1.7;x.fillStyle="#A0692F";x.fillRect(cx+Math.cos(b)*r-4,cy+Math.sin(b)*r-4,8,8);
+    /* 右下落款：POWERED BY **RHINE LAB** ▬（原片右下角那行），从右往左排 */
+    const R=W-48,Y=H-44;x.fillStyle="#191C16";x.textBaseline="middle";
+    x.fillRect(R-24,Y-3,24,6);
+    x.font="700 16px "+PAPER_FONT;const w1=x.measureText("RHINE LAB").width;x.fillText("RHINE LAB",R-36-w1,Y);
+    x.font="400 16px "+PAPER_FONT;const w2=x.measureText("POWERED BY ").width;x.fillText("POWERED BY ",R-36-w1-w2,Y);
+    x.textBaseline="alphabetic";}
+  function paint(anim){const s=SKY[theme]||SKY.dark;
+    if(s.paper){paper(anim);return;}
+    const g=x.createLinearGradient(0,0,W*.5,H);
+    s.bg.forEach(([p,col])=>g.addColorStop(p,col));
+    x.fillStyle=g;x.fillRect(0,0,W,H);
+    grid(28,s.g1);grid(140,s.g2);
     /* 缓慢横扫的测量线 */
     const y=((anim?t*.35:0)%(H+300))-150;
     const lg=x.createLinearGradient(0,y-60,0,y+60);
     lg.addColorStop(0,"rgba(242,226,5,0)");
-    lg.addColorStop(.5,light?"rgba(200,186,0,.18)":"rgba(242,226,5,.12)");
+    lg.addColorStop(.5,s.band);
     lg.addColorStop(1,"rgba(242,226,5,0)");
     x.fillStyle=lg;x.fillRect(0,y-60,W,120);
-    x.strokeStyle=light?"rgba(190,176,0,.35)":"rgba(242,226,5,.28)";x.lineWidth=1;
+    x.strokeStyle=s.line;x.lineWidth=1;
     x.beginPath();x.moveTo(0,y+.5);x.lineTo(W,y+.5);x.stroke();
     /* 四角刻度括号 */
-    const m=18,L=26;x.strokeStyle=light?"rgba(20,22,26,.22)":"rgba(255,255,255,.14)";x.lineWidth=2;
+    const m=18,L=26;x.strokeStyle=s.corner;x.lineWidth=2;
     [[m,m,1,1],[W-m,m,-1,1],[m,H-m,1,-1],[W-m,H-m,-1,-1]].forEach(([px,py,sx,sy])=>{
       x.beginPath();x.moveTo(px+sx*L,py);x.lineTo(px,py);x.lineTo(px,py+sy*L);x.stroke();});}
   init();addEventListener("resize",()=>{init();paint(false);});
-  if(matchMedia("(prefers-reduced-motion: reduce)").matches)paint(false);
+  /* 减弱动效时只画一帧，没有逐帧循环替它跟上主题 —— 盯着 data-theme，换了就重画一次 */
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches){paint(false);
+    new MutationObserver(()=>paint(false)).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});}
   else(function f(){t++;paint(true);requestAnimationFrame(f);})();})();
 
 /* 侧脊只放图标 + 编号，名字走 tooltip——机器侧板不写长句 */
@@ -3938,8 +4163,9 @@ function drawEdges(){
       const c=Math.max(48,Math.abs(tx-sx)*.45);
       const on=(name===cur||L.to===cur);
       const back=tx<sx;
+      /* 当前那条走 --y、回连线走 --edge-back（写在 style 里：SVG 的呈现属性不认 var()），换皮肤时跟着变 */
       d+=`<path d="M${sx},${sy} C${sx+c},${sy} ${tx-c},${ty} ${tx},${ty}" fill="none"
-        stroke="${on?"#F2E205":back?"#3FD0C9":"#6A727E"}" stroke-opacity="${on?".95":back?".7":".55"}"
+        style="stroke:${on?"var(--y)":back?"var(--edge-back,#3FD0C9)":"#6A727E"}" stroke-opacity="${on?".95":back?".7":".55"}"
         stroke-width="${on?2.2:1.4}"${back&&!on?' stroke-dasharray="6 4"':""}/>`;});});
   $("edges").innerHTML=d;}
 let dragged=false,dx=0,dy=0;
@@ -5206,7 +5432,7 @@ function setPage(){
 
     <div class="card"><div class="chead">APPEARANCE<span>DEVICE TYPE.A001 · IPX3</span></div>
       <div class="row"><div class="lbl"><b>${T("set_theme")}</b><span>${TD("set_theme")}</span></div>
-        ${seg("segTheme",[{v:"dark",t:T("set_dark")},{v:"light",t:T("set_light")}],theme)}</div>
+        ${seg("segTheme",[{v:"dark",t:T("set_dark")},{v:"light",t:T("set_light")},{v:"rhine",t:T("set_rhine")}],theme)}</div>
       <div class="row"><div class="lbl"><b>${T("set_cur")}</b><span>${TD("set_cur")}</span></div>
         ${seg("segCur",[{v:"on",t:T("set_cur_on")},{v:"off",t:T("set_cur_off")}],curOn?"on":"off")}</div>
     </div>

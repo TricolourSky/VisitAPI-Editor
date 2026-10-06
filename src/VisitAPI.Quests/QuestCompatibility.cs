@@ -26,6 +26,13 @@ public static partial class QuestValidator
             if (vx?[field] != null && !IsMongoId(Str(vx, field))) err("bad_unlock_trader", [Str(vx, field)]);
         foreach (var n in (vx?["unlockLocations"] as JsonArray) ?? [])
             if (n is not JsonValue v || !v.TryGetValue<string>(out var value) || !IsMongoId(value)) err("bad_location_unlock", [n?.ToJsonString() ?? "null"]);
+        // 拿到就开始（插件 1.3.6 visitapi.startOnItems）：物品 id 列表，拿到任意一件就接；写得不像 id 的那一项插件跳过
+        if (vx?["startOnItems"] is JsonNode son)
+        {
+            if (son is not JsonArray sa) err("field_type", ["visitapi.startOnItems", "string[]"]);
+            else foreach (var n in sa)
+                if (n is not JsonValue v || !v.TryGetValue<string>(out var s) || !IsMongoId(s)) warn("bad_start_item", [n?.ToJsonString() ?? "null"]);
+        }
         var call = q["mailSettings"] as JsonObject;
         if (call != null) CheckFlags(call, "mailSettings.", ["isEnabled"], err);
         var trader = Str(call, "dialogueTraderId");
@@ -76,6 +83,7 @@ public static partial class QuestValidator
                 if (reward is not JsonObject r) { err("field_type", ["rewards." + bucket, "object[]"]); continue; }
                 var type = Str(r, "type");
                 if (!RewardTypes.Contains(type)) err("bad_reward_type", [bucket, type]);
+                CheckFlags(r, "rewards." + bucket + ".", ["isImportant"], err);   // 1.1 字段；插件 1.3.6 拿它决定章节步骤完成时弹不弹经验横幅
                 foreach (var key in new[] { "availableInGameEditions", "notAvailableInGameEditions" })
                     foreach (var edition in (r[key] as JsonArray) ?? [])
                         if (edition is not JsonValue ev || !ev.TryGetValue<string>(out var e) || !Editions.Contains(e))

@@ -444,9 +444,9 @@ async function askDesc(row){
 }
 /* 给东西的一律做成方块卡：和"条件行"在形状上就分得开。pre=接任务时预付的 */
 function rewCard(r,i,grp,pre){
-  const x=rewText(r);
+  const x=rewText(r), imp=r.isImportant===true&&r.type==="Experience"&&grp==="Success";   /* 1.3.6：这条经验完成时弹横幅 */
   return `<div class="tcard${pre?" pre":""}"><span class="ic">${esc(x.tag)}</span>
-    <span><span class="rl">${esc(x.label)}</span><span class="rv">${esc(x.v)}</span></span>
+    <span><span class="rl">${esc(x.label)}${imp?" · "+esc(T("q_rew_imp")):""}</span><span class="rv">${esc(x.v)}</span></span>
     <button class="dots" data-menu="rew" data-i="${i}" data-grp="${grp}">⋮</button></div>`;
 }
 
@@ -502,6 +502,7 @@ function propPane(q){
       `<button class="pv" data-gochap="${c}">${esc(qname(QD.quests[c]))}</button>`)).join("")}
     ${qafter(q)?row("q_vx_startAfter","q_vx_startAfter_d",`<span class="pv">${esc(qafterName(q))}</span>`):""}
     ${qtimed(q)?row("q_vx_timed","q_vx_timed_d",`<span class="pv">${esc(TF("q_vx_timed_v",qtimedName(q),hoursOf(qtimed(q).availableAfter)))}</span>`):""}
+    ${startRows(q)}
     ${row("q_vx_icon","q_vx_icon_d",`<span class="pv edit" contenteditable="plaintext-only" data-vf="visitapi.icon"
         data-ph="${esc(T("q_vx_icon_ph"))}">${esc(dig(q,"visitapi.icon")||"")}</span>`)}
     ${qfold("compat","q_compat","q_compat_e",compatibilityRows(q))}
@@ -551,6 +552,11 @@ const itemsRows=q=>tsec("q_sec_items",(dig(q,"visitapi.items")||[]).length,{k:"i
   +`<div class="tnote">${T("q_items_note")}</div>`
   +(dig(q,"visitapi.items")||[]).map((id,i)=>`<div class="trow"><span class="tag"><s>${T("q_it_"+itemKind(id))}</s></span>
     <span class="tt">${esc(itemLabel(id))}</span><button class="dots" data-menu="item" data-i="${i}">⋮</button></div>`).join("");
+/* 拿到就开始（插件 1.3.6 visitapi.startOnItems）：玩家拿到其中任意一件就自动接这条；章节没开时插件先开章节。只有「摘掉」 */
+const startRows=q=>tsec("q_sec_start",(dig(q,"visitapi.startOnItems")||[]).length,{k:"startitem",t:"q_add_item"})
+  +`<div class="tnote">${T("q_start_note")}</div>`
+  +(dig(q,"visitapi.startOnItems")||[]).map((id,i)=>`<div class="trow"><span class="tag"><s>${T("q_it_item")}</s></span>
+    <span class="tt">${esc(itemLabel(id))}</span><button class="dots" data-menu="startitem" data-i="${i}">⋮</button></div>`).join("");
 
 /* ══════════════ 章节（数据层帮手，界面在 chapter.js）══════════════
    章节 = 标了 visitapi.chapter 的任务；它目标里的「完成任务」按顺序就是子任务清单，最后一条 isFinisher
@@ -773,11 +779,12 @@ function qedges(pos){
     qedgesUp(id).filter(x=>pos[x]).forEach((from,k)=>{
       const f=pos[from],sx=f.x+QNW,sy=f.y+18,tx=to.x,ty=to.y+18;
       const mid=sx+Math.max(20,(tx-sx)/2)+k*8;         /* 同一目标的多条线错开，免得叠在一起 */
-      const on=(id===qcur||from===qcur), col=on?"#F2E205":"#5A616B", op=on?".95":".5";
-      d+=`<path d="M${sx},${sy} H${mid} V${ty} H${tx}" fill="none" stroke="${col}"
+      /* 颜色写在 style 里：当前那条走 --y 跟着皮肤换主色，而 SVG 的呈现属性不认 var() */
+      const on=(id===qcur||from===qcur), col=on?"var(--y)":"#5A616B", op=on?".95":".5";
+      d+=`<path d="M${sx},${sy} H${mid} V${ty} H${tx}" fill="none" style="stroke:${col}"
         stroke-opacity="${op}" stroke-width="${on?1.8:1.2}" stroke-linejoin="miter"/>`;
-      m+=`<rect x="${mid-2.5}" y="${ty-2.5}" width="5" height="5" fill="${col}" opacity="${op}"/>`
-        +`<path d="M${tx-6},${ty-3.4} L${tx},${ty} L${tx-6},${ty+3.4}Z" fill="${col}" opacity="${op}"/>`;
+      m+=`<rect x="${mid-2.5}" y="${ty-2.5}" width="5" height="5" style="fill:${col}" opacity="${op}"/>`
+        +`<path d="M${tx-6},${ty-3.4} L${tx},${ty} L${tx-6},${ty+3.4}Z" style="fill:${col}" opacity="${op}"/>`;
     });});
   $("qedges").innerHTML=d+m;
 }
@@ -1149,6 +1156,9 @@ function qAdd(what,btn){
   if(what==="item")return pickItem(it=>{                 /* 相关物品：直接开物品选择器 */
     const L=((q.visitapi ??= {}).items ??= []); if(!L.includes(it.id))L.push(it.id);
     qtouch();render();},T("q_add_item"));
+  if(what==="startitem")return pickItem(it=>{            /* 拿到就开始：同一个选择器 */
+    const L=((q.visitapi ??= {}).startOnItems ??= []); if(!L.includes(it.id))L.push(it.id);
+    qtouch();render();},T("q_add_item"));
   const menus={
     obj:  ["q_m_obj",  kindItems(OBJ_KINDS),  addObjective],
     rew:  ["q_m_rew",  kindItems(REW_KINDS),  k=>addReward(k,"Success")],
@@ -1247,10 +1257,11 @@ function qRowMenu(kind,i,btn){
   const q=qq();
   const L={gate:()=>gates(q),obj:()=>q.conditions.AvailableForFinish,
            failc:()=>q.conditions.Fail,rew:()=>q.rewards[btn.dataset.grp],
-           item:()=>(q.visitapi||{}).items||[],unlock:()=>(q.visitapi||{}).unlockDialogue||[]}[kind]();
+           item:()=>(q.visitapi||{}).items||[],unlock:()=>(q.visitapi||{}).unlockDialogue||[],
+           startitem:()=>(q.visitapi||{}).startOnItems||[]}[kind]();
   const row=L[i];
-  if(kind==="unlock"){                                   /* 完成后开放访问的商人：只有"摘掉"，空了就把键删掉 */
-    qMenu(btn,"q_m_row",[{a:"del",n:T("q_a_del")}],null,()=>{L.splice(i,1);if(!L.length)del(q,"visitapi.unlockDialogue");hide();qtouch();render();});
+  if(kind==="unlock"||kind==="startitem"){               /* 完成后开放访问的商人 / 拿到就开始的物品：只有"摘掉"，空了就把键删掉 */
+    qMenu(btn,"q_m_row",[{a:"del",n:T("q_a_del")}],null,()=>{L.splice(i,1);if(!L.length)del(q,kind==="unlock"?"visitapi.unlockDialogue":"visitapi.startOnItems");hide();qtouch();render();});
     return;}
   if(kind==="item"){                                     /* 相关物品：标类型（物品/配方/商品）或摘掉 */
     const acts=["item","craft","offer"].map(k=>({a:k,n:T("q_a_it_"+k)})).concat([{a:"del",n:T("q_a_del")}]);
@@ -1263,6 +1274,8 @@ function qRowMenu(kind,i,btn){
   if(kind==="rew"){
     if(row.type==="Item")items.push({a:"item",n:T("q_a_item")});
     items.push({a:"val",n:T("q_a_val")});
+    /* 插件 1.3.6：章节步骤完成时，完成奖励里标了 isImportant 的经验弹「剧情通关奖励」横幅（1.1 只弹标了的）；插件只认经验、只认章节步骤 */
+    if(row.type==="Experience"&&btn.dataset.grp==="Success"&&chaptersOf(qcur).length)items.push({a:"imp",n:T(row.isImportant===true?"q_a_imp_off":"q_a_imp_on")});
   }else{
     if(inner&&(inner.conditionType==="HandoverItem"||inner.conditionType==="FindItem")){
       items.push({a:"item",n:T("q_a_item")},{a:"item_add",n:T("q_a_item_add")});
@@ -1351,6 +1364,7 @@ function qRowMenu(kind,i,btn){
         else if(row.questNoteId){const id=row.questNoteId;clearLoc([id]);if(!locHasText(id)){delete row.questNoteId;dropNoteLinks(q,id);}}
         qtouch();render();}return;}
     if(a==="counter"){if(row.showCounter===false)delete row.showCounter; else row.showCounter=false; hide();qtouch();render();return;}
+    if(a==="imp"){row.isImportant=row.isImportant!==true;hide();qtouch();render();return;}   /* 关掉写 false 不删键：1.1 原数据里本来就明写着 false */
     if(a==="num"){hide();const v=await ask(T(row.conditionType==="HideoutArea"?"q_ask_lvl":"q_ask_num"),String(row.value??1));
       if(v!=null&&v.trim()!==""&&Number.isFinite(Number(v))){row.value=Number(v);qtouch();render();}return;}
     if(a==="val"){hide();const v=await ask(T("q_ask_val"),String(row.value??1));
@@ -1790,7 +1804,7 @@ function wireSockets(){
     const [x0,y0]=[pos.x+QNW,pos.y+18];
     /* 橡皮筋只建一次，move 只改 d —— 每帧插一条再删旧的会把 SVG 撑爆 */
     const rub=document.createElementNS("http://www.w3.org/2000/svg","path");
-    rub.setAttribute("fill","none"); rub.setAttribute("stroke","#F2E205");
+    rub.setAttribute("fill","none"); rub.style.stroke="var(--y)";
     rub.setAttribute("stroke-width","1.8"); rub.setAttribute("stroke-dasharray","5 4");
     $("qedges").appendChild(rub);
     const mv=ev=>{const [x,y]=pt(ev);rub.setAttribute("d",`M${x0},${y0} H${x0+20} V${y} H${x}`);};
