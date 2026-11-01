@@ -9,8 +9,8 @@ namespace VisitAPI.Quests;
 /// <list type="bullet">
 /// <item><b>照原样式写</b>：读入时记下换行（CRLF/LF）、缩进（几个空格或 Tab）、有没有 BOM，写回时复原。
 ///       原来一律 CRLF + 2 空格 + 无 BOM，作者 LF + 4 空格的文件第一次保存哪怕一个字没改也整份 diff。</item>
-/// <item><b>内容没变就不写</b>：前端每次把全部文件都送回来，服务端原来无条件 Copy(.bak) + Write ——
-///       改 B 存一次、再改 A 存一次，B 的 .bak 已经是当前内容，上一代没了。相同就跳过，.bak 只在真覆盖时才换。</item>
+/// <item><b>内容没变就不写</b>：前端每次把全部文件都送回来，服务端原来无条件备份 + Write ——
+///       改 B 存一次、再改 A 存一次，B 的备份已经是当前内容，上一代没了。相同就跳过，备份（Backups 文件夹里那一代）只在真覆盖时才换。</item>
 /// <item><b>原子写</b>：先写 .tmp 再 Move 顶上，断电/崩溃不留半截文件。</item>
 /// </list>
 /// </summary>
@@ -64,7 +64,7 @@ public static class JsonFile
         return s.Bom ? Utf8Bom.GetPreamble().Concat(body).ToArray() : body;
     }
 
-    /// <summary>写回。返回 false = 内容和盘上一致，什么都没动（也没换 .bak）。</summary>
+    /// <summary>写回。返回 false = 内容和盘上一致，什么都没动（也没换备份）。</summary>
     public static bool Write(string path, JsonNode node, Style? style)
     {
         var batch = new FileBatch();

@@ -61,11 +61,11 @@ public sealed class QuestStore
                  .Select(q => (q.Key, kv.Key, (JsonObject)q.Value!)));
 
     /// <summary>
-    /// 写回一个文件。覆盖前留 .bak —— 和 .dlg 那边同一条规矩；内容没变就不写也不换 .bak、照原样式写、先 .tmp 再顶上（见 JsonFile）。
+    /// 写回一个文件。覆盖前留一代备份（进编辑器的备份文件夹，见 Backups —— 和 .dlg 那边同一条规矩）；内容没变就不写也不换备份、照原样式写、先 .tmp 再顶上（见 JsonFile）。
     ///
     /// **空对象 = 把这份文件删掉。** 界面把"这个文件里的任务被删光了"表达成一个 <c>{}</c>，
     /// 服务端不能照着写下去：那样 <c>db\quests</c> 里会攒一堆空文件，SPT 的加载器还得每个都读一遍。
-    /// 删之前照样留 .bak，删错了能捡回来。
+    /// 删之前照样留一代备份，删错了能在还原页捡回来。
     /// </summary>
     public void SaveFile(string name, FileBatch? batch = null)
     {

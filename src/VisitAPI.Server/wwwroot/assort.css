@@ -13,8 +13,6 @@
 .asbar{display:flex;align-items:center;gap:.5rem;margin-left:auto;padding-right:1.1rem}
 .ascount{font:11px/1 var(--mono);color:var(--ink-2)}
 .asbad{color:var(--err)}
-.aswarn{color:var(--o)}
-.btn.sm>span{padding:.3rem .7rem;font-size:10px}
 
 /* ══ 工作区 ══ */
 .aswork{flex:1 1 auto;min-height:0;display:flex}
@@ -216,6 +214,8 @@
    ⚠️ 选择器带 :root[data-theme]，比上面的原规则重一截 —— .on / .bad / .inf / .few 这些状态变体要跟着重写一遍，
       不然会被常态那条盖掉。 */
 :root[data-theme="rhine"]{--as-sil-bg:#DCD7CD;--as-sil-fg:#B4AEA3}   /* 商人头像剪影（assort.js aFace），换商人弹窗里也用 */
+/* 明亮主题同样要浅剪影：不设的话落回深色回退值，头像左上角的忠诚等级（.asrank，墨色字）和底一个颜色 */
+:root[data-theme="light"]{--as-sil-bg:#DCD9D0;--as-sil-fg:#B7B3A9}
 :root[data-theme="rhine"] .asshelf{--e-tile:#F3F1EB}
 :root[data-theme="rhine"] .astrader{background-image:none}
 :root[data-theme="rhine"] .asface{background:var(--panel-3)}

@@ -84,10 +84,12 @@ public static class FileApi
 
         // 素材清单：背景在 <工作区>\backgrounds、音频在 <工作区>\audio —— 和插件读的是同两个目录，
         // 所以编辑器里能选的，游戏里就一定找得到。
+        // 10-16：choices\ 是关键抉择窗的图（插件 ChoiceWindow 按「键名_yes.png / 键名_no.png」读），只收图片
         app.MapGet("/api/assets", () => Results.Json(new
         {
             bg = Scan("backgrounds", f => Media.IsMedia(f) && !Media.IsAudio(f)),
             audio = Scan("audio", Media.IsAudio),
+            choices = Scan("choices", f => Media.IsMedia(f) && !Media.IsAudio(f) && !Media.IsVideo(f)),
         }));
 
         object[] Scan(string sub, Func<string, bool> keep)
@@ -137,7 +139,8 @@ public static class FileApi
             if ((root != null && FileStamp.Root(root) != FileStamp.Root(ws.Root)) ||
                 (stamp != null && !FileStamp.SameRoot(stamp, full)))
                 return Results.Json(new { error = "workspace_changed" }, statusCode: 409);
-            if (File.Exists(full) ? stamp == null || (force != true && Stamp(full) != stamp) : stamp != null)
+            // 右半边：打开后文件在盘上被改名 / 删掉。带旧 stamp 的保存先问一句；确认覆盖（force）就当新文件落盘——以前这一支不看 force，界面反复弹窗、永远存不回去（10-29）
+            if (File.Exists(full) ? stamp == null || (force != true && Stamp(full) != stamp) : stamp != null && force != true)
                 return Results.Json(new { error = "stale" }, statusCode: 409);
             // 正文守卫（见 DlgJson.BadTexts）：这种文件写得出、读回来就变形，拒写并点名
             var badText = DlgJson.BadTexts(DlgJson.ToTree(doc));

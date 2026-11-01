@@ -60,7 +60,7 @@ public sealed class BotLookStore
     }
 
     /// <summary>
-    /// 写回一个文件，覆盖前留 .bak（和任务库、.dlg 同一条规矩）；没变不写、照原样式、先 .tmp 再顶上（见 JsonFile）。
+    /// 写回一个文件，覆盖前留一代备份（进编辑器的备份文件夹，和任务库、.dlg 同一条规矩，见 Backups）；没变不写、照原样式、先 .tmp 再顶上（见 JsonFile）。
     /// <b>空的 appearance ＝ 把这份文件删掉</b>：留着一个什么都不改的文件只会让 WTT 白读一遍。
     /// </summary>
     public void SaveFile(string name, FileBatch? batch = null)

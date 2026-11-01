@@ -96,7 +96,7 @@ public sealed class AssortStore
     public static string Str(JsonObject o, string k) =>
         o[k] is JsonValue v && v.TryGetValue<string>(out var s) ? s : "";
 
-    /// <summary>写回一份文件，覆盖前留 .bak（全项目同一条规矩）；没变不写、照原样式、先 .tmp 再顶上（见 JsonFile）。</summary>
+    /// <summary>写回一份文件，覆盖前留一代备份（进编辑器的备份文件夹，全项目同一条规矩，见 Backups）；没变不写、照原样式、先 .tmp 再顶上（见 JsonFile）。</summary>
     public void SaveFile(string name, FileBatch? batch = null)
     {
         if (!Files.TryGetValue(name, out var obj)) return;

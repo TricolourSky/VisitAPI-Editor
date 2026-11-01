@@ -76,10 +76,14 @@ internal static class DialogHeaderParser
                 var w = Regex.Match(v, @"^(.*?)\s*->\s*(\S+)$");
                 var rule = new WhenRule { Node = w.Groups[2].Value };
                 const string condPattern = @"(level|standing)\s*(>=|<=)\s*([-+\d.]+)";
+                var badNum = false;
                 foreach (Match c in Regex.Matches(w.Groups[1].Value, condPattern))
-                    rule.Conds.Add(new WhenCond { Field = c.Groups[1].Value, LessEq = c.Groups[2].Value == "<=", Value = DialogParser.Num(c.Groups[3].Value) });
-                if (Regex.Replace(w.Groups[1].Value, condPattern, "").Trim().Length > 0 ||
-                    System.Linq.Enumerable.Any(System.Linq.Enumerable.Cast<Match>(Regex.Matches(w.Groups[1].Value, condPattern)), c => !DialogParser.TryNum(c.Groups[3].Value, out _)))
+                {
+                    var ok = DialogParser.TryNum(c.Groups[3].Value, out var num);
+                    badNum |= !ok;
+                    rule.Conds.Add(new WhenCond { Field = c.Groups[1].Value, LessEq = c.Groups[2].Value == "<=", Value = ok ? num : 0 });
+                }
+                if (Regex.Replace(w.Groups[1].Value, condPattern, "").Trim().Length > 0 || badNum)
                     DialogParser.Loss(t, ln, "invalid when condition");
                 if (w.Success && rule.Conds.Count > 0) t.WhenRules.Add(rule);
                 else { t.Warnings.Add(DlgLoc.Pick($"第 {ln} 行: when 无法解析 '{v}'", $"Line {ln}: cannot parse when '{v}'")); KeepRaw(t, line); }

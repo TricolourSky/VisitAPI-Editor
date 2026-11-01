@@ -106,12 +106,17 @@ public static class DialogWriter
         // 旁白 [0, NpcSlot) → 台词 → 旁白 [NpcSlot, 末尾)。作者把旁白写在台词后面，回写就还在后面
         var at = n.NpcSlot;
         for (var i = 0; i < at; i++) Narr(n.Narration[i], sb);
-        if (!string.IsNullOrEmpty(n.NpcText) || n.NpcAudio != null || n.NpcLead.Count > 0 || n.NpcTr.Count > 0)
+        // 台词清空了译文就不吐：空行 + 孤立译文行读回来是「译文行上面没东西可翻」→ Loss，文件从此拒存（10-29）；台词前的注释照留
+        var npcLine = !string.IsNullOrEmpty(n.NpcText) || n.NpcAudio != null;
+        if (npcLine || n.NpcLead.Count > 0)
         {
             foreach (var c in n.NpcLead) sb.Append(c).Append('\n');
-            sb.Append(n.NpcText);
-            if (n.NpcAudio != null) sb.Append(" | audio: ").Append(n.NpcAudio);
-            sb.Append(DialogLangs.Lines(n.NpcTr)).Append('\n');   // 译文行紧跟台词（DialogLangs）
+            if (npcLine)
+            {
+                sb.Append(n.NpcText);
+                if (n.NpcAudio != null) sb.Append(" | audio: ").Append(n.NpcAudio);
+                sb.Append(DialogLangs.Lines(n.NpcTr)).Append('\n');   // 译文行紧跟台词（DialogLangs）
+            }
         }
         for (var i = at; i < n.Narration.Count; i++) Narr(n.Narration[i], sb);
         foreach (var o in n.Options)
@@ -143,14 +148,15 @@ public static class DialogWriter
         sb.Append(DialogLangs.Lines(l.Tr)).Append('\n');
     }
 
-    /// <summary>指令的顺序照原格式：setstatus → 任务动作 → 门控 → 记号(set/ifvar) → 好感 → ifitems → once/always。</summary>
+    /// <summary>指令的顺序照原格式：setstatus → 任务动作 → confirm → 门控 → 记号(set/ifvar) → 好感 → ifitems → once/always。</summary>
     static List<string> Directives(DialogTree t, DialogOption o)
     {
         var d = new List<string>();
         if (o.SetStatusId != null) d.Add($"setstatus: {Alias(t, o.SetStatusId)}" + (o.SetStatusValue == 3 ? "" : "=" + Status(o.SetStatusValue)));
         if (o.AcceptIds.Count > 0) d.Add("accept: " + string.Join(" ", o.AcceptIds.Select(x => Alias(t, x))));
         if (o.CompleteIds.Count > 0) d.Add("complete: " + string.Join(" ", o.CompleteIds.Select(x => Alias(t, x))));
-        if (o.HandoverId != null) d.Add($"handover: {Alias(t, o.HandoverId)}" + (o.HandoverLabel == null ? "" : " " + o.HandoverLabel));
+        if (o.HandoverId != null) d.Add($"handover: {Alias(t, o.HandoverId)}");
+        if (o.ConfirmKey != null) d.Add("confirm: " + o.ConfirmKey + (o.ConfirmNo == null ? "" : " -> " + o.ConfirmNo));
         if (o.IfQuestId != null) d.Add(Gate("if", Alias(t, o.IfQuestId), o.IfStatuses));
         if (o.IfNotQuestId != null) d.Add(Gate("ifnot", Alias(t, o.IfNotQuestId), o.IfNotStatuses));
         if (o.SetVarName != null) d.Add($"set: {o.SetVarName}={o.SetVarValue}");

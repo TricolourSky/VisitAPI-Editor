@@ -82,12 +82,12 @@ public static class ModItems
         return list;
     }
 
-    /// <summary>VisitAPI 自己的物品：每个内容包的 <c>items\*.json</c>（老布局是 <c>db\items</c>），列表上标「模组/包」。</summary>
+    /// <summary>VisitAPI 自己的物品：每个内容包的 <c>items\*.json</c>，列表上标「模组/包」。</summary>
     static IEnumerable<ModItem> VisitApiItems(string mod)
     {
         foreach (var pack in PackLayout.Discover(mod))
         {
-            var label = pack.IsLegacy ? Path.GetFileName(mod) : Path.GetFileName(mod) + "/" + pack.Name;
+            var label = Path.GetFileName(mod) + "/" + pack.Name;
             foreach (var file in PackLayout.DataFiles(pack, "items"))
             {
                 JsonDocument doc;

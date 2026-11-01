@@ -8,8 +8,8 @@ namespace VisitAPI.Dialog;
 /// <summary>
 /// 译文行（2026-09-23 SORA 定的「写法 A」）：`en: 译文` **紧跟**在它翻译的那一行下面，只放文字、不带任何指令，缩进随意（解析时整行 Trim）。
 /// 能翻的行：旁白（`>`）、台词、选项（`- `）、触发点的提示语（`trigger:` 行的下一行）、`trader:` 的名字。
-/// 没译文的行游戏显示原文；语言代码只认 SPT 的 17 种（SPT_Data\database\locales\global 的文件名），别的前缀不算译文行。
-/// 插件按 Loc.Code（配置 Language：auto = 游戏语言）取字；编辑器的语言页签写的就是这些行。
+/// 语言代码只认 SPT 的 17 种（SPT_Data\database\locales\global 的文件名），别的前缀不算译文行。
+/// 插件按 Loc.Code（= 游戏语言）取字；编辑器的语言页签写的就是这些行。
 /// 文件头里译文行和原行之间不能夹空行 / 注释（那两样在文件头是「原样行」，会把归属截断）。
 /// </summary>
 public static class DialogLangs

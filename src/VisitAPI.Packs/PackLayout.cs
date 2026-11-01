@@ -11,26 +11,25 @@ namespace VisitAPI.Packs;
 /// 内容包（2026-09-23 SORA 定「一个包 = 一个文件夹」）：`SPT_Runtime\user\mods\VisitAPI-Server\packs\&lt;包名&gt;\`，
 /// 包里直接放 quests\ locales\ dialogues\ zones\ items\ loot\ variables\ images\ bundles\ + bundles.json + pack.json（+ LICENSE）；
 /// 1.3.4 起还有 traders\&lt;商人id&gt;\（base.json + avatar.png，见 TraderDirs）和 voice\&lt;商人id&gt;\（无房间商人的台词语音，插件服务端 VoiceLoader 读）。
-/// 老布局（DLL 旁边的 db\ + images\ + bundles\）当成一个叫「(db)」的包照读，IsLegacy = true。
+/// 老布局（DLL 旁边的 db\ + images\ + bundles\）1.3.7 起不再读（SORA 10-17 定），插件服务端看到 db\ 只提示搬家。
 /// 这份源码被插件服务端链源码编进去（VisitAPI-Server.csproj）也被编辑器用（VisitAPI.Quests.csproj）：什么算一个包只有这一处定义。
 /// </summary>
 public sealed class PackInfo
 {
     public string Name = "";                 // 文件夹名（唯一标识）；pack.json 里的 name 只做显示
-    public string Folder = "";               // 包文件夹；老布局 = 模组根目录
-    public bool IsLegacy;
+    public string Folder = "";               // 包文件夹
     public string Version = "";              // pack.json: version（语义版本，发 Forge 时和 zip 名一致）
     public string Requires = "";             // pack.json: requires（要哪个 VisitAPI：~1.3.3 / ^1.3.3 / >=1.3.3 / 1.3.3 / 空）
     public string Author = "";
     public Dictionary<string, string> Description = new();   // 语言 → 说明（pack.json 的 description 可以是字符串或 {ch:…, en:…}）
     public List<string> Needs = new();       // 建议一起装的包（只用来提示，不拦）
     public string? Error;                    // pack.json 读不动 / 没有时的原因
-    public string Label => IsLegacy ? "(db)" : Version.Length > 0 ? Name + " " + Version : Name;
+    public string Label => Version.Length > 0 ? Name + " " + Version : Name;
 }
 
 public static class PackLayout
 {
-    public const string PacksDir = "packs", LegacyDb = "db", PackJson = "pack.json";
+    public const string PacksDir = "packs", PackJson = "pack.json";
     public static readonly string[] DataKinds = { "quests", "locales", "dialogues", "zones", "items", "loot", "variables" };
 
     /// <summary>包内图片格 → 1.1 的路由段（客户端和任务文件里的地址不变）：`images\banners` = 横幅（任务 image 字段，`/files/quest/icon/…`），
@@ -40,7 +39,7 @@ public static class PackLayout
     /// <summary>反过来：路由段 → 推荐的包内文件夹名（编辑器新建 / 搬家用）。</summary>
     public static string FolderOf(string route) => ImageRoutes.FirstOrDefault(kv => kv.Value.Equals(route, StringComparison.OrdinalIgnoreCase)).Key ?? route;
 
-    /// <summary>找包：packs\* 按名字排序各一个，然后老的 db\（在的话）。空列表 = 没有内容。</summary>
+    /// <summary>找包：packs\* 按名字排序各一个。空列表 = 没有内容。</summary>
     public static IReadOnlyList<PackInfo> Discover(string modDir)
     {
         var list = new List<PackInfo>();
@@ -48,8 +47,6 @@ public static class PackLayout
         if (Directory.Exists(packs))
             foreach (var dir in Directory.GetDirectories(packs).OrderBy(d => Path.GetFileName(d), StringComparer.OrdinalIgnoreCase))
                 list.Add(Read(dir));
-        if (Directory.Exists(Path.Combine(modDir, LegacyDb)))
-            list.Add(new PackInfo { Name = "(db)", Folder = modDir, IsLegacy = true });
         return list;
     }
 
@@ -78,8 +75,8 @@ public static class PackLayout
 
     static string Str(JsonElement o, string key) => o.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? (v.GetString() ?? "").Trim() : "";
 
-    /// <summary>数据子目录（DataKinds 之一）：包内直接一层；老布局在 db\ 下。</summary>
-    public static string DataDir(PackInfo p, string kind) => p.IsLegacy ? Path.Combine(p.Folder, LegacyDb, kind) : Path.Combine(p.Folder, kind);
+    /// <summary>数据子目录（DataKinds 之一）：包内直接一层。</summary>
+    public static string DataDir(PackInfo p, string kind) => Path.Combine(p.Folder, kind);
 
     /// <summary>该子目录下的文件，按名字排序（Directory.GetFiles 的顺序不保证，而「先来的赢」得是确定的）。</summary>
     public static string[] DataFiles(PackInfo p, string kind, string pattern = "*.json")
@@ -90,13 +87,13 @@ public static class PackLayout
 
     public static string BundlesDir(PackInfo p) => Path.Combine(p.Folder, "bundles");
 
-    /// <summary>商人（09-23，1.1 的无房间商人）：`traders\&lt;商人id&gt;\base.json` + `avatar.png`，一个文件夹一位；老布局在 db\traders\。按名字排序。</summary>
+    /// <summary>商人（09-23，1.1 的无房间商人）：`traders\&lt;商人id&gt;\base.json` + `avatar.png`，一个文件夹一位。按名字排序。</summary>
     public static string[] TraderDirs(PackInfo p)
     {
-        var dir = p.IsLegacy ? Path.Combine(p.Folder, LegacyDb, "traders") : Path.Combine(p.Folder, "traders");
+        var dir = Path.Combine(p.Folder, "traders");
         return Directory.Exists(dir) ? Directory.GetDirectories(dir).OrderBy(d => d, StringComparer.OrdinalIgnoreCase).ToArray() : Array.Empty<string>();
     }
-    public static string BundlesManifest(PackInfo p) => p.IsLegacy ? Path.Combine(p.Folder, LegacyDb, "bundles.json") : Path.Combine(p.Folder, "bundles.json");
+    public static string BundlesManifest(PackInfo p) => Path.Combine(p.Folder, "bundles.json");
 
     /// <summary>图片格：(路由段, 目录)。看 `images\*` 和 `images\quest\*` 两层，后者是老名字 / 原样搬进来的包。</summary>
     public static IEnumerable<(string route, string dir)> ImageFolders(PackInfo p)

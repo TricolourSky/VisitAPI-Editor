@@ -33,6 +33,15 @@
   /* 衣柜卡片的占位美术（bot.js bDraw）：浅纸底 + 暖灰剪影，照参考里那排象牙色档案盒的明度 */
   --bp-bg:#E6E2DB;--bp-st:rgba(25,28,22,.035);--bp-id:#A8A296;--bp-hl:#CBC5BA;
   --bp-t0:#D4CFC5;--bp-t1:#CCC6BB;--bp-t2:#C3BDB1;--bp-h0:#A39D91;--bp-h1:#969083;--bp-h2:#8A8477}
+/* 明亮主题是同样的纸底，同一组值（不设就是纸上立着一块黑剪影）；黑色半透明角标 / 整套按钮悬停字也照莱茵的换 */
+:root[data-theme="light"]{
+  --bd-f:#F1EFE9;--bd-s:var(--ink-3);--bd-guide:var(--line);
+  --bd-cus-f:#DCE5E1;--bd-cus-s:var(--tech);
+  --bd-bad-f:#EFDCD6;--bd-bad-s:var(--err);
+  --bp-bg:#E6E2DB;--bp-st:rgba(25,28,22,.035);--bp-id:#A8A296;--bp-hl:#CBC5BA;
+  --bp-t0:#D4CFC5;--bp-t1:#CCC6BB;--bp-t2:#C3BDB1;--bp-h0:#A39D91;--bp-h1:#969083;--bp-h2:#8A8477}
+:root[data-theme="light"] .btsrc{background:rgba(231,228,220,.9)}
+:root[data-theme="light"] .btall:hover{color:#F1FAF9}
 
 /* 莱茵：服装页其余写死深色的零件。深青框 #1E4A47 一律换回 --tech；黑色半透明角标换纸色；
    挂牌的平行四边形切角取消（莱茵是正交直角）；扫描线从青光换成极淡的墨。
@@ -81,7 +90,6 @@
   background:var(--panel);border-bottom:1px solid var(--line);
   display:flex;align-items:center;justify-content:center;overflow:hidden;
   background-image:repeating-linear-gradient(-45deg,rgba(255,255,255,.018) 0 2px,transparent 2px 9px)}
-.btport img{width:100%;height:100%;object-fit:contain;display:block}
 .btport svg{height:100%;width:auto;max-width:100%}
 /* 扫描线：一条青色的光带慢慢扫过立绘。
    ⚠️ .btport 是 flex 容器，凭空给它写 content 会多出一个 flex 子项 —— 必须 position:absolute
@@ -104,11 +112,6 @@
   color:var(--ink-2);text-transform:uppercase}
 .btpfile{position:absolute;left:16px;bottom:15px;max-width:52%;font:9px/1.5 var(--mono);
   color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* 没有立绘时那句话：说清"去哪放图"，不是一句"暂无"。
-   摆右下角而不是右上角 —— 右上角是示意图 HEAD/BODY 标签的地盘，会撞在一起 */
-.btpnone{position:absolute;right:16px;bottom:15px;font:9px/1.7 var(--mono);color:var(--o);
-  letter-spacing:.08em;text-align:right}
-
 /* 四个部位各一组：内容多高就多高，**而且不许被压缩**。
    写成 flex:0 1 auto 的话立绘会把最后一格挤出可视区。 */
 .btslots{flex:0 0 auto;padding:.55rem;display:flex;flex-direction:column;gap:.5rem}
@@ -117,7 +120,7 @@
 .btband{border:1px solid var(--err);background:#1D0E10;padding:.5rem .6rem;
   font:11px/1.75 var(--mono);color:#FFB3B3}
 .btband b{display:block;color:var(--err);font-weight:400;letter-spacing:.1em;margin-bottom:.15rem}
-.btband u{text-decoration:none;color:var(--ink-2)}
+.btband u{text-decoration:none;color:inherit;opacity:.8}   /* 跟着红条自己的字色走：明亮主题的 --ink-2 压在深红底上看不清 */
 
 .btgrp{border:1px solid var(--line);background:var(--panel)}
 .btgrp.on{border-color:var(--y-dim);box-shadow:inset 3px 0 0 var(--y)}
@@ -270,7 +273,6 @@
 .btrow i{font:10px/1 var(--mono);font-style:normal;color:var(--ink-3)}
 .btrow.warn i{color:var(--err)}
 .btrow .bttile{width:40px;height:40px}
-.bthint{font-size:11px;color:var(--ink-3);line-height:1.6;margin-top:.4rem}
 
 /* ── 内容库选择器（modroot.js，和货架页共用）── */
 .mrbox{min-width:480px;max-width:640px}

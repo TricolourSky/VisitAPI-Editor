@@ -91,7 +91,7 @@ public static partial class QuestValidator
             // 新建任务落的占位文案（q_new_* / ch_new_name，中英各一份）：是「还没写」，不是写好了——按空白处理并点名（1.3.3）
             foreach (var field in new[] { "name", "description", "successMessageText" })
                 if (field == "successMessageText" && quietMail.Contains(id) && !ItemReward(q)) continue;   // 这封信不寄，占位字没人看得到
-                else if (Str(q, field) is { Length: > 0 } pk && LocaleStore.Known.Any(l => Placeholders.Contains(loc.Get(l, pk) ?? ""))) Warn("placeholder_text", field);
+                else if (Str(q, field) is { Length: > 0 } pk && loc.Langs.Keys.Any(l => Placeholders.Contains(loc.Get(l, pk) ?? ""))) Warn("placeholder_text", field);
             // 死锁：子任务把"自己所在的章节"当成前置。章节要等所有子任务成功才算成功，
             // 子任务又要等章节成功才接得到 —— 两边互相等，永远开不了（实机踩过）。
             // 原生前置在战局内根本不重算（没满足的任务服务端压根不下发，任务书里查不到），
@@ -136,7 +136,7 @@ public static partial class QuestValidator
             }
             if (subIds.Contains(id) && !Bool(vx, "chapter"))
             {
-                if (dlgAccept != null && !Bool(vx, "autoStart") && afters.Count == 0 && !dlgAccept.Contains(id)) Warn("sub_no_entry");
+                if (dlgAccept != null && !Bool(vx, "autoStart") && afters.Count == 0 && !StartsOnItems(vx) && !dlgAccept.Contains(id)) Warn("sub_no_entry");
                 if (dlgComplete != null && !Bool(vx, "autoFinish") && !dlgComplete.Contains(id)) Warn("sub_no_exit");
             }
             var noteIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -145,7 +145,7 @@ public static partial class QuestValidator
                 if (n.Value == null) continue;
                 var nid = n.Value is JsonValue nv && nv.TryGetValue<string>(out var ns) ? ns : "";
                 if (!IsMongoId(nid)) Err("bad_note_id", n.Key);
-                else if (!LocaleStore.Known.Any(l => !string.IsNullOrWhiteSpace(loc.Get(l, nid)))) Warn("note_no_text", n.Key);
+                else if (!loc.Langs.Keys.Any(l => !string.IsNullOrWhiteSpace(loc.Get(l, nid)))) Warn("note_no_text", n.Key);
                 noteIds.Add(nid);
             }
             // 目标级日记（1.1 `questNoteId`，目标打勾那一刻解锁；插件 1.3 服务端从条件里捞）：同一套 id / 正文规则，名字标成 cond:<条件id 前 8 位>
@@ -153,7 +153,7 @@ public static partial class QuestValidator
             {
                 var cn = Str(c, "questNoteId"); if (cn.Length == 0) continue;
                 if (!IsMongoId(cn)) Err("bad_note_id", "cond:" + Cut(Str(c, "id")));
-                else if (!LocaleStore.Known.Any(l => !string.IsNullOrWhiteSpace(loc.Get(l, cn)))) Warn("note_no_text", "cond:" + Cut(Str(c, "id")));
+                else if (!loc.Langs.Keys.Any(l => !string.IsNullOrWhiteSpace(loc.Get(l, cn)))) Warn("note_no_text", "cond:" + Cut(Str(c, "id")));
                 noteIds.Add(cn);
             }
             // 藏身处设备等级（HideoutArea：原版 Cheer Up、1.1 用了 7 次）：设备号要是这台 SPT 认识的，等级不能超过它的最高级（图书馆只有 1 级）。
@@ -191,6 +191,14 @@ public static partial class QuestValidator
                 else if (knownTraders.Count > 0 && !knownTraders.Contains(tid)) Warn("unlock_unknown_trader", Cut(tid));
                 // 有 .dlg 的商人，「访问」按钮只看它文件头的 tab:（TalkButton.TabPasses）；unlockDialogue 对他只压住金色电话，按钮照旧
                 else if (dlgTraders?.Contains(tid) == true) Warn("unlock_dlg_trader", Cut(tid));
+            }
+            // 完成后锁住商人 visitapi.lockTraders[商人id]（插件 1.3.7 QuestTraderLock）：写错的 id 插件悄悄跳过、不记日志，这里照 unlockDialogue 点名（10-29）
+            if (vx?["lockTraders"] is JsonNode ltn && ltn is not JsonArray) Err("field_type", "visitapi.lockTraders", "string[]");
+            foreach (var u in (vx?["lockTraders"] as JsonArray) ?? new JsonArray())
+            {
+                var tid = u is JsonValue uv && uv.TryGetValue<string>(out var us) ? us : "";
+                if (!IsMongoId(tid)) Err("bad_lock_trader", tid);
+                else if (knownTraders.Count > 0 && !knownTraders.Contains(tid)) Warn("lock_unknown_trader", Cut(tid));
             }
             // 章节显示顺序 visitapi.order：有就得是数字（插件按 double 读，别的类型整条当没标）
             if (vx?["order"] is JsonNode on && !(on is JsonValue ov && ov.TryGetValue<double>(out _))) Err("bad_order");
@@ -266,6 +274,9 @@ public static partial class QuestValidator
     static readonly HashSet<string> Placeholders = new(StringComparer.Ordinal)
         { "新任务", "（还没写描述）", "（还没写完成邮件）", "新章节", "New quest", "(no description yet)", "(no completion mail yet)", "New chapter" };
 
+    /// <summary>写了「拿到物品就开始」（visitapi.startOnItems 非空数组）：插件 1.3.6 起拿到任一件就接，算一条真实入口（sub_no_entry / chapter_no_entry 不再误报）。</summary>
+    static bool StartsOnItems(JsonObject? vx) => vx?["startOnItems"] is JsonArray { Count: > 0 };
+
     /// <summary>章节本身的规则（Rework DEV_NOTES #70/#71 的数据模型）：有子任务、有终章（可多个：任一终章成功整章结束，1.3.3）、有图标/横幅、不套章节、开得了头。</summary>
     static void Chapter(string id, JsonObject q, JsonObject vx, List<(string Id, string File, JsonObject Quest)> all, IReadOnlySet<string>? dlgAccept,
                         Action<string, string[]> err, Action<string, string[]> warn)
@@ -276,7 +287,9 @@ public static partial class QuestValidator
         if (!conds.Any(c => Str(c, "conditionType") == "Quest" && Bool(c, "isFinisher"))) warn("chapter_no_finisher", []);
         // 整章怎么开始：章节自己自动接 / 接在别的任务后面 / 对话（.dlg 或原生对话）接章节或它任一条子任务。一样都没有 = 永远不开始。
         // 子任务自己的 autoStart / startAfter 不算——两样都要章节先开了才起作用（插件 ChapterChain；写进章节 startAfter 的「起点」例外，那算章节自己的开头）
-        if (dlgAccept != null && !Bool(vx, "autoStart") && Afters(vx).Count == 0 && !dlgAccept.Contains(id) && !subs.Any(dlgAccept.Contains))
+        // 「拿到物品就开始」（visitapi.startOnItems，1.3.6）也是真实入口：章节自己写了、或任一条子任务写了（插件 ChapterChain 会先把章节接下）都算有开头
+        if (dlgAccept != null && !Bool(vx, "autoStart") && Afters(vx).Count == 0 && !StartsOnItems(vx) && !dlgAccept.Contains(id) && !subs.Any(dlgAccept.Contains)
+            && !subs.Any(s => all.Any(x => x.Id.Equals(s, StringComparison.OrdinalIgnoreCase) && StartsOnItems(x.Quest["visitapi"] as JsonObject))))
             warn("chapter_no_entry", []);
         if (Str(vx, "icon").Length == 0) warn("chapter_no_icon", []);
         if (Str(q, "image").Length == 0) warn("chapter_no_banner", []);
@@ -313,7 +326,7 @@ public static partial class QuestValidator
     {
         var key = Str(q, field);
         if (key.Length == 0) return "";
-        foreach (var lang in LocaleStore.Known)
+        foreach (var lang in loc.Langs.Keys)
         {
             var t = loc.Get(lang, key);
             if (!string.IsNullOrWhiteSpace(t)) return t;

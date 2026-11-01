@@ -65,9 +65,7 @@ function chapterPage(){
         <div class="qstates">
           ${[0,1,2].map(i=>`<button data-cst="${i}" aria-current="${cSt===i}" title="${esc(T("ch_sim_tip"))}">${T("q_prev_st"+i)}</button>`).join("")}
           <span class="sp"></span>
-          <div class="langsw" id="qlangsw" title="${esc(T("q_contentlang"))}">
-            <button data-l="ch" aria-pressed="${qlang==="ch"}">中文</button>
-            <button data-l="en" aria-pressed="${qlang==="en"}">EN</button></div>
+          <div class="langsw" id="qlangsw" title="${esc(T("q_contentlang"))}">${qlangSw()}</div>
         </div>
         <div class="stagepane">${ch?chCard(ch):chEmpty()}</div>
       </section>
@@ -351,7 +349,7 @@ function wireChapter(){
   $("cReload").onclick=async()=>{if(qdirty()&&!await confirm2(T("q_confirm_reload")))return;QD=null;render();};
   /* 10-01：「加一步」会顺手改这一章商人的剧本（开场多一条选项、收尾那句挂上完成）。剧本先落盘、再存任务——
      校验是照盘上的 .dlg 推演的，顺序反了会白报一轮「接不到 / 交不掉」 */
-  $("cSave").onclick=async()=>{if(dirty&&ch&&chDlgOpen(ch))await saveDlg();questSave(false);};
+  $("cSave").onclick=async()=>{if(dirty&&ch&&chDlgOpen(ch)&&!await saveDlgFile())return;questSave(false);};   /* 剧本没存成（409 拒绝 / bad_text）就停在这一步，和对话页 saveDlg 同一口径 */
   $("qlangsw").querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>{qlang=b.dataset.l;render();});
   M.querySelectorAll("[data-cst]").forEach(b=>b.onclick=()=>{cSt=+b.dataset.cst;render();});
   M.querySelectorAll("[data-cgo]").forEach(b=>b.onclick=()=>{ccur=b.dataset.cgo;render();});

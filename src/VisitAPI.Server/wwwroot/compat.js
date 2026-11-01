@@ -42,7 +42,7 @@ Object.assign(I18N.zh,{
   qe_sub_two_chapters:"这条子任务挂进了两个章节。插件只按其中一章算它的门控和剧情页归属，另一章里它永远打不上勾——只留一章。",
   qe_unlock_dlg_trader:"「完成后开放访问」指向的商人 {0} 有自己的 .dlg：他的「访问」按钮只看那份文件头的 tab:，这一项对他只是压住金色电话。要门控他的按钮，去对话编辑页改 tab:。",
   qe_placeholder_text:"{0} 还是新建时的占位字（「新任务」「（还没写…）」这类），游戏里会原样显示——填上真正的文案。",
-  qe_chapter_no_entry:"这一章没有任何开头：章节自己没开「自动接」、没接在别的任务后面，对话里也没有接它或它任一条子任务的选项——整章永远不会开始（子任务自己的自动接 / 接在…之后要章节先开了才算数）。",
+  qe_chapter_no_entry:"这一章没有任何开头：章节自己没开「自动接」、没接在别的任务后面、没写「拿到物品就开始」，对话里也没有接它或它任一条子任务的选项——整章永远不会开始（子任务自己的自动接 / 接在…之后要章节先开了才算数）。",
   qe_bad_locale_file:"db\\locales 里的 {0} 不是这台 SPT 认识的语言（看 SPT_Data\\database\\locales\\global 有哪些）：只要它在，插件加载每条任务都会报错，章节子任务也借不到章节名。中文是 ch.json 不是 zh.json——删掉或改名。",
   qe_dup_id_pack:"这条任务的 id 在同一模组的另一个包「{0}」里也有。插件加载时先来的赢、后来的整条跳过——两边只能留一份。",
   qe_gate_never_inst:"{0} 节点 <{1}> 的「{2}」永远不会出现：它只在这条任务「进行中」时出现，可这条任务一接下目标就已达成，状态直接是「可提交」。去对话页把这个选项的条件改成「某条任务进行期间」。",
@@ -97,7 +97,7 @@ Object.assign(I18N.en,{
   qe_sub_two_chapters:"This sub-quest is attached to two chapters. The plugin gates it and files it under one chapter only; in the other it can never be ticked — keep one.",
   qe_unlock_dlg_trader:"\"Unlocks visits when done\" names trader {0}, who has a .dlg of his own: his Visit button follows the tab: line in that file, and this entry only holds back his gold phone. To gate his button, edit tab: on the Dialogue page.",
   qe_placeholder_text:"{0} still holds the text written when the quest was created (\"New quest\", \"(no … yet)\") and the game shows it as is — write the real text.",
-  qe_chapter_no_entry:"Nothing starts this chapter: the chapter itself has no auto-accept, does not start after another quest, and no dialogue option accepts it or any of its sub-quests — it never begins (a sub-quest's own auto-accept / start-after only works once the chapter is open).",
+  qe_chapter_no_entry:"Nothing starts this chapter: the chapter itself has no auto-accept, does not start after another quest, has no start-on-item, and no dialogue option accepts it or any of its sub-quests — it never begins (a sub-quest's own auto-accept / start-after only works once the chapter is open).",
   qe_bad_locale_file:"{0} in db\\locales is not a language this SPT knows (see SPT_Data\\database\\locales\\global). While it exists, every quest logs a load error and chapter sub-quests cannot borrow the chapter's name. Chinese is ch.json, not zh.json — delete or rename it.",
   qe_dup_id_pack:"This quest id also exists in pack \"{0}\" of the same mod. The plugin keeps whichever loads first and skips the other — keep only one copy.",
   qe_gate_never_inst:"\"{2}\" in node <{1}> of {0} never shows: it only appears while this quest is Started, but this quest has its objectives done the moment it is accepted and goes straight to Ready to hand in. On the Dialogue page, set the option's condition to \"while a quest is in progress\".",
@@ -124,8 +124,7 @@ function compatibilityRows(q){
   const sv=vx.setVariables&&typeof vx.setVariables==="object"&&!Array.isArray(vx.setVariables)?vx.setVariables:{};
   const svs=Object.entries(sv).flatMap(([st,m])=>m&&typeof m==="object"?Object.entries(m).map(([v,n])=>
     `${["Started","Success","Fail"].includes(st)?T("q_note_"+st):st} ${String(v).slice(0,8)}… = ${JSON.stringify(n)}`):[`${st} ?`]);
-  return ""+   /* 段标题住在外面的折叠条上（0930 B1） */
-    row("q_unlock_target",`<button class="pv" data-compat-trader="unlock">${esc(qtrader(vx.unlockTrader||q.traderId))}</button>`)+
+  return ""+   /* 段标题住在外面的折叠条上（0930 B1）；「完成后解锁的商人」10-16 挪到剧情卡「完成之后」里开关的下一行（data-vxtrader） */
     row("q_call",`<button class="sw" data-call-enable aria-pressed="${call.isEnabled===true}">${T(call.isEnabled===true?"q_on":"q_off")}</button>
       <button class="pv" data-compat-trader="call">${esc(trader?qtrader(trader):T("q_ro_empty"))}</button>`)+
     (svs.length?row("q_setvars",svs.map(s=>`<span class="pv">${esc(s)}</span>`).join("")):"")+

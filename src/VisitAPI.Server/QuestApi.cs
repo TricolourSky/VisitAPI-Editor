@@ -42,9 +42,6 @@ public static class QuestApi
         else if (n is JsonArray arr) foreach (var x in arr) CollectRoles(x, into);
     }
 
-    static HashSet<string> TraderIds(SptData spt) =>
-        (spt.Ok ? spt.Traders().Select(t => t.Id) : []).ToHashSet(StringComparer.OrdinalIgnoreCase);
-
     /// <summary>
     /// SPT 自带 + 自定义（mod 的 db\traders / .dlg 的 trader 行 / 现有任务里用过的）。
     /// 只列自带的话，用了自定义商人的作者在界面上只能看到"未知商人"，连改都改不了。
@@ -356,11 +353,12 @@ public static class QuestApi
             JsonPreserve.Parse(value.ToJsonString());
             quests.Files[name] = value;
         }
+        // 10-16：库里实际有的语言（jp / ru…）都收，不再只认 ch / en；前端送来一种库里还没有的语言就当新文件
         foreach (var (lang, content) in r.Locales ?? [])
-            if (LocaleStore.Known.Contains(lang))
+            if (LocaleStore.Known.Contains(lang) || loc.Langs.ContainsKey(lang))
             {
                 var value = r.BaseLocales?.TryGetValue(lang, out var baseline) == true
-                    ? (JsonObject)JsonPreserve.Merge(loc.Langs[lang], baseline, content)! : content;
+                    ? (JsonObject)JsonPreserve.Merge(loc.Langs.TryGetValue(lang, out var live) ? live : new JsonObject(), baseline, content)! : content;
                 JsonPreserve.Parse(value.ToJsonString());
                 loc.Langs[lang] = value;
             }
@@ -371,7 +369,9 @@ public static class QuestApi
         foreach (var name in (r.Files ?? []).Keys) quests.SaveFile(name, batch);
         if (r.Locales is { Count: > 0 }) loc.SaveAll(r.Locales.Keys, batch);
         if (acceptedStamp != Stamp(ws)) return Results.Json(new { error = "stale" }, statusCode: 409);
-        batch.Commit();
+        // 备份根写不进去（exe 在只读位置 / VISITAPI_EDITOR_BACKUPS 指错）或现役被占时 Commit 抛：原因要说出来，不能只剩一个无正文 500（10-29）
+        try { batch.Commit(); }
+        catch (Exception e) { Console.WriteLine($"[quests] 保存失败 / save failed: {e}"); return Results.Json(new { error = "write_fail", why = e.Message }, statusCode: 500); }
 
         var (fresh, freshLoc) = Load(ws);
         var (_, known) = AllTraders(ws, Spt(ws), fresh);

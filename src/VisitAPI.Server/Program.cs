@@ -1,6 +1,4 @@
 using System.Diagnostics;
-using System.Net;
-using System.Net.Sockets;
 using System.Reflection;
 
 namespace VisitAPI.Server;
@@ -51,7 +49,23 @@ public static class Program
 
     public static void Main(string[] args)
     {
+        // 这个控制台最终用户会看到，下面所有提示都是中英双语：编码要最先设，不然前面那几条（--root 不存在、备份根写不进去）在英文系统的控制台里是问号
+        Console.OutputEncoding = System.Text.Encoding.UTF8;
         var url = "http://127.0.0.1:0";
+
+        // 备份根（10-26 起收进编辑器自己的文件夹，见 Quests.Backups）。环境变量是给测试脚本的：
+        // tests\_env.ps1 设一次，几十处启动行都不用改，备份全关进 FakeEFT。要最先设，下面读写配置时就会留备份
+        var bakRoot = Environment.GetEnvironmentVariable("VISITAPI_EDITOR_BACKUPS");
+        if (!string.IsNullOrWhiteSpace(bakRoot)) Quests.Backups.Root = Path.GetFullPath(bakRoot);
+        // 备份根写不进去（exe 在只读位置、环境变量指错）时每一次保存都会在备份那一步失败（Backups.Put：宁可不存也不丢上一版）——启动就试一次、吭一声
+        try
+        {
+            Directory.CreateDirectory(Quests.Backups.Root);
+            var probe = Path.Combine(Quests.Backups.Root, ".write-test");
+            File.WriteAllBytes(probe, []);
+            File.Delete(probe);
+        }
+        catch (Exception e) { Console.WriteLine($"⚠ 备份文件夹写不进去，保存会失败 / backup folder is not writable, saving will fail: {Quests.Backups.Root} — {e.Message}"); }
 
         var ws = new Workspace();
         // **先读记忆再应用命令行**：反过来的话，SetRoot 会先落一次盘，
@@ -67,7 +81,7 @@ public static class Program
         if (!rootOk)
         {
             if (!ws.HasRoot) ws.AutoDetect(AppContext.BaseDirectory);
-            else ws.AutoDetect(ws.Root);      // 只为把 EftRoot 认出来
+            else ws.FindEft();                // 只为把 EftRoot 认出来。不能走 AutoDetect：它命中就把 Root 换成标准目录，记住的自定目录（…\VisitAPI\drafts）会被静默换掉（10-29）
         }
         // 任务库是**独立**的一条线：没装 VisitAPI 的人照样要能编任务。
         // 命令行 > 记住的 > 自动挑一个（优先已经有 quests 的那个 mod）
@@ -96,6 +110,8 @@ public static class Program
             var found = ws.ScanModRoots();
             if (found.Count == 1) ws.SetModDb(found[0].Path);
         }
+        // 老版本留在模组文件夹里的 .bak 搬进备份文件夹（记住的目录不走 Set*，这里统一搬一次）
+        BackupApi.Adopt(ws);
 
         var b = WebApplication.CreateBuilder(args);
         b.Logging.ClearProviders();                 // ASP.NET 默认日志太吵，控制台留给我们自己说话
@@ -172,7 +188,6 @@ public static class Program
 
         // 这个控制台最终用户会看到，所以中英双语。界面的语言开关在浏览器里，
         // 这里还没连上页面，拿不到那个偏好，只能两种都印。
-        Console.OutputEncoding = System.Text.Encoding.UTF8;
         Console.WriteLine($"VisitAPI Editor  [{BuildStamp()}]  →  {url}");
         Console.WriteLine(ws.HasRoot
             ? $"工作区 / Workspace : {ws.Root}"
@@ -185,6 +200,7 @@ public static class Program
         Console.WriteLine(ws.HasModDb
             ? $"内容库 / Content   : {ws.ModDb}"
             : "没定内容库（BOT 外观 / 商人货架），界面里会让你挑 / Content folder not set — the page will let you pick.");
+        Console.WriteLine($"备份 / Backups     : {Quests.Backups.Root}");
         Console.WriteLine("关掉浏览器标签页会自动退出。/ Closing the browser tab shuts this down.");
         app.WaitForShutdown();
     }
@@ -200,16 +216,6 @@ public static class Program
         Assembly.GetExecutingAssembly()
             .GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>()
             ?.InformationalVersion ?? "?";
-
-    /// <summary>问系统要一个当前空闲的端口：绑 :0 让系统分配，记下号再放掉。</summary>
-    static int FreePort()
-    {
-        var l = new TcpListener(IPAddress.Loopback, 0);
-        l.Start();
-        var port = ((IPEndPoint)l.LocalEndpoint).Port;
-        l.Stop();
-        return port;
-    }
 
     /// <summary>
     /// 界面整包嵌在 exe 里（见 csproj），按逻辑名取出来直接返回。

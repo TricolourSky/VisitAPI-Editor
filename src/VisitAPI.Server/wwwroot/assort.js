@@ -339,7 +339,7 @@ function aPanel(sc, id) {
   const it = aItemOf(id), p = aPriceOf(sc, id), inf = it.upd?.UnlimitedCount;
   const ks = aKids(sc, id), box = aIsBox(it._tpl), [w, h] = aSize(it._tpl);
   return `<div class="asblk">
-    <div class="asblkh"><b>${esc(aName(it._tpl))}</b><span class="sp"></span>${esc(it._tpl.slice(0, 8))}</div>
+    <div class="asblkh"><b>${esc(aName(it._tpl))}</b><span class="sp"></span>${esc(String(it._tpl ?? "").slice(0, 8))}</div>
     <div class="asblkb">
       <div class="asfld"><label>${T("a_f_item")}<i>${TDF("a_f_item", w, h)}</i></label>
         <button class="btn ghost sm" id="aSwap"><span>${T("a_swap")}</span></button></div>
@@ -458,7 +458,7 @@ function wireAs() {
     wall.onmouseleave = () => gh.classList.remove("on");
   }
   /* 头像取不到就把 <img> 摘掉，露出底下的剪影；记一笔，之后重画不再去要 */
-  const av = document.querySelector("[data-av]");
+  const av = root?.querySelector("[data-av]");
   if (av) av.onerror = () => { aAvBad[av.dataset.av] = true; av.remove(); };
   /* 「任务」页签：这一版不在货架里编任务，点它跳到任务编辑那页 */
   const tq = $("aToQuest"); if (tq) tq.onclick = () => { page = "quest"; render(); };
@@ -662,6 +662,15 @@ const aAddPick = () => { hide(); pickItem(it => aAddItem(it.id, it.price), T("a_
 /* 换物品：只改 _tpl，价格和等级原样留着 —— 作者要的是"换个东西卖同样的价" */
 function aSwapItem(id, tpl) {
   const it = aItemOf(id); if (!it) return;
+  /* 子件是按旧模板的槽位挂的：换了模板一律摘掉整条子孙链（照 aRemove），不然校验报 as_bad_child_* 而文件已经落盘；容器要装东西再按「装满」 */
+  const sc = aScheme();
+  if (sc) {
+    const dead = new Set([id]);
+    for (let n = -1; n !== dead.size;) { n = dead.size; for (const x of sc.items || []) if (dead.has(x.parentId)) dead.add(x._id); }
+    dead.delete(id);
+    sc.items = (sc.items || []).filter(x => !dead.has(x._id));
+    for (const d of dead) { delete sc.barter_scheme?.[d]; delete sc.loyal_level_items?.[d]; }
+  }
   it._tpl = tpl;
   delete ATPL[tpl]; aFetchTpls();
   render();

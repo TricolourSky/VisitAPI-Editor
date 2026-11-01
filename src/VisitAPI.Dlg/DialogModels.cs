@@ -64,11 +64,15 @@ public class NarrationLine
 
 public class DialogOption
 {
-    public string Text, Target, HandoverId, HandoverLabel, SetStatusId, IfQuestId, IfNotQuestId, StandingTraderId;
-    // accept: / complete: 可以一次写多个任务（空格隔开）。AcceptId/CompleteId 是"第一个"的快捷口，老代码照用
+    public string Text, Target, HandoverId, SetStatusId, IfQuestId, IfNotQuestId, StandingTraderId;
+    /// <summary>`confirm: 键名 [-> 节点]`（10-15 SORA 批准的语法增补）：点这条选项先弹 1.1 的「关键抉择」确认窗（上交箱子那个）。
+    /// 键名 = 问话的文案键（内容包 locales）＋ 两张图的名字（`choices\键名_yes.png` 左、`_no.png` 右）；
+    /// 「是」才执行本选项，「否」默认退回选项页，<see cref="ConfirmNo"/> 写了节点就跳过去（只认真节点）。</summary>
+    public string ConfirmKey, ConfirmNo;
+    // accept: / complete: 可以一次写多个任务（空格隔开）。AcceptId/CompleteId 是"第一个"的只读快捷口，老代码照用
     public List<string> AcceptIds = new(), CompleteIds = new();
-    public string AcceptId { get => AcceptIds.Count > 0 ? AcceptIds[0] : null; set { AcceptIds.Clear(); if (value != null) AcceptIds.Add(value); } }
-    public string CompleteId { get => CompleteIds.Count > 0 ? CompleteIds[0] : null; set { CompleteIds.Clear(); if (value != null) CompleteIds.Add(value); } }
+    public string AcceptId => AcceptIds.Count > 0 ? AcceptIds[0] : null;
+    public string CompleteId => CompleteIds.Count > 0 ? CompleteIds[0] : null;
     public int SetStatusValue = 3;
     // 分支记号：set: 名字=整数 记一笔到玩家档案；ifvar: 名字=整数 只在记号等于该值时显示
     public string SetVarName, IfVarName;
@@ -97,7 +101,7 @@ public class DialogTrigger
     public float X, Y, Z, Dist = 3f, Radius = 1.2f;
     public float Enter = -1f;   // 进图 N 秒后自动起爆；-1 = 普通坐标触发点
     public bool Free, Auto;
-    public bool Once;   // 触发过就永久不再弹（客户端记进 <traderId>.seen.json，按档案区分）；1.3 新增可选参数
+    public bool Once;   // 触发过就永久不再弹（客户端记进档案变量，见插件的 OnceService）；1.3 新增可选参数
     /// <summary>提示语的译文（语言代码 → 文字）。不在 Raw 里：译文行是 trigger: 行的下一行，回写时跟在它后面（DialogLangs）。</summary>
     public Dictionary<string, string> Tr = new();
 

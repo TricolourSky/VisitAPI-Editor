@@ -20,7 +20,10 @@ let qLoading=false;
 let qSaving=false, qDiskFiles={};
 let qWait=null;              /* 正在跑的那一趟；对话页挑任务时要 await 它 */
 
-const LOCF={zh:"ch",en:"en"};                       /* 界面语言 → 文案文件名 */
+/* 文案页签（1.3.7）：库里 locales\ 实际有哪些语言就列哪些（ch / en 永远在前），不再只有中英——SORA 的包带 jp / ru */
+const qlangs=()=>["ch","en",...Object.keys(QD?.locales||{}).filter(k=>k!=="ch"&&k!=="en").sort()];
+const qlangLabel=l=>l==="ch"?"中文":l.toUpperCase();
+const qlangSw=()=>qlangs().map(l=>`<button data-l="${l}" aria-pressed="${qlang===l}">${qlangLabel(l)}</button>`).join("");
 const qsnap=()=>JSON.stringify([QD?.quests,QD?.locales,QD?.owner]);
 const qdirty=()=>QD!=null&&qsnap()!==qBase;
 
@@ -132,13 +135,6 @@ function objText(c){
 const isHideout=c=>c.conditionType==="HideoutArea";
 const hideoutTitle=c=>{const a=(QD.areas||[]).find(x=>x.type===+c.areaType),nm=a?(qlang==="ch"?a.zh:a.en):String(c.areaType??"");
   return qlang==="ch"?`${nm} 等级 ${c.value??1}`:`${nm} level ${c.value??1}`;};
-/* 老数据：作者曾写在设备目标标题上的文案挪到小字（小字已有就只删标题），两种语言各自处理；载入时做，随下次保存落盘 */
-function migrateHideoutTexts(d){
-  for(const q of Object.values(d.quests||{}))for(const c of (q.conditions?.AvailableForFinish||[]))
-    if(isHideout(c)&&c.id)for(const L of Object.values(d.locales||{}))
-      if(L[c.id]){if(!L[c.id+" desc"])L[c.id+" desc"]=L[c.id];delete L[c.id];}
-}
-
 /* 「完成前置任务」认哪些状态：原版 700 多处里 [4] 665、[2,4] 31、[2] 14、[4,5] 18，其余零星；迷宫章「等待 Jaeger 找来钥匙卡」用 [2,4]（接下就算） */
 const QSTATUS=[["done",[4]],["taken",[2,4]],["started",[2]],["doneorfail",[4,5]]];
 const qstName=st=>(st||[]).map(n=>I18N[lang]["q_st_"+n]?T("q_st_"+n):String(n)).join(" / ");
@@ -255,9 +251,7 @@ function questPage(){
           ${PANES.map(p=>`<button data-pane="${p.k}" aria-current="${qpane===p.k}"
             title="${esc(T(p.tip))}">${T(p.n)}${paneDot(p.k,q)}</button>`).join("")}
           <span class="sp"></span>
-          <div class="langsw" id="qlangsw" title="${esc(T("q_contentlang"))}">
-            <button data-l="ch" aria-pressed="${qlang==="ch"}">中文</button>
-            <button data-l="en" aria-pressed="${qlang==="en"}">EN</button></div>
+          <div class="langsw" id="qlangsw" title="${esc(T("q_contentlang"))}">${qlangSw()}</div>
         </div>
         <div class="stagepane">${paneFn(q)}</div>
         <div class="hsplit" id="qhsplit" title="${esc(T("tip_split"))}"></div>
@@ -471,18 +465,25 @@ function failPane(q){
 
 /* ── 属性面 ── 游戏里看不见、但决定任务怎么运作的那些字段 */
 /* isStoryQuest 是 1.1 的字段（插件 1.3 认）：剧情任务不进商人的普通列表；没名字时服务端拿章节名顶上；空文案的邮件不寄 */
-const SWITCHES=["restartable","instantComplete","secretQuest","isKey","canShowNotificationsInGame","isStoryQuest","notDisplayedQuest"];
-/* VisitAPI 扩展开关：住在 quest.visitapi 里，SPT 原生不认、VisitAPI 插件/服务端才认（Rework DEV_NOTES #67） */
-const VX=[["visitapi.anyOf","q_vx_anyOf"],["visitapi.unlockTraderOnReady","q_vx_unlock"],
-          ["visitapi.chapter","q_vx_chapter"],["visitapi.autoStart","q_vx_auto"],["visitapi.autoFinish","q_vx_autoFinish"],["visitapi.dialogOnly","q_vx_dialogOnly"]];
+const SWITCHES=["restartable","instantComplete","secretQuest","isKey","canShowNotificationsInGame","isStoryQuest","notDisplayedQuest"];   /* test-i18n 照这行字面量核文案键，别改成拼接 */
+const STOCK_SW=SWITCHES.slice(0,5);   /* 原版字段：普通 SPT 任务那张卡 */
+const STORY_SW=SWITCHES.slice(5);     /* 1.1 剧情标记：剧情 / VisitAPI 那张卡 */
+/* VisitAPI 扩展开关：住在 quest.visitapi 里，SPT 原生不认、VisitAPI 插件/服务端才认（Rework DEV_NOTES #67）。
+   10-16 SORA「开关看着头大」→ 两张折叠卡：普通 SPT 任务一张（归属 / 原版开关 / 备注），剧情 / VisitAPI 任务一张（1.1 标记 + 这些开关按「怎么接 / 怎么交 / 完成之后 / 章节」分小节） */
+const VX_G={start:[["visitapi.autoStart","q_vx_auto"]],
+  finish:[["visitapi.autoFinish","q_vx_autoFinish"],["visitapi.dialogOnly","q_vx_dialogOnly"],["visitapi.anyOf","q_vx_anyOf"]],
+  after:[["visitapi.unlockTraderOnReady","q_vx_unlock"]],chapter:[["visitapi.chapter","q_vx_chapter"]]};
 /* 章节系统（Rework DEV_NOTES #70/#71）：日记 = 1.1 格式的 notes:{Started/Success/Fail: noteId}，正文是 locale 里键为 noteId 的那条；
    相关物品 = visitapi.items（上交/找到类目标里的物品插件会自动算上，这里只填额外想展示的） */
 const NOTE_KEYS=["Started","Success","Fail"];
 function propPane(q){
   const row=(k,d,ctrl)=>`<div class="prow2"><k>${T(k)}</k>${ctrl}<s>${d.endsWith("_d")?TD(d.slice(0,-2)):T(d)}</s></div>`;   /* _d 键走两级说明（短句+「?」详情，0930） */
-  return `<div class="tool">
-    ${thead(qname(q),T("q_pane_prop"),"meta")}
-    <div class="tnote">${T("q_prop_note")}</div>
+  const swRow=f=>row("q_sw_"+f,"q_sw_"+f+"_d",`<button class="sw" data-sw="${f}" aria-pressed="${!!q[f]}">${q[f]?T("q_on"):T("q_off")}</button>`);
+  const vxRow=([p,k])=>row(k,k+"_d",`<button class="sw" data-sw="${p}" aria-pressed="${dig(q,p)===true}">${dig(q,p)===true?T("q_on"):Array.isArray(dig(q,p))?TF("q_grp_n",dig(q,p).length):T("q_off")}</button>`);
+  const sub=k=>`<div class="tsec vxsub"><h5>${T(k)}</h5></div>`;
+  /* 哪张卡默认打开看这条任务像哪种：带 1.1 标记 / visitapi 键 / 在章节里 = 剧情卡开、普通卡折起；反之亦然。手动开合按任务记进偏好 */
+  const story=!!(q.isStoryQuest||q.notDisplayedQuest||Object.keys(q.visitapi||{}).length||chaptersOf(qcur).length);
+  const stockCard=`<div class="qcard">
     <div class="tsec"><h5>${T("q_sec_own")}</h5></div>
     ${row("q_p_type","q_p_type_d",`<button class="pv" data-type>${esc(q.type||"Completion")}</button>`)}
     ${row("q_p_side","q_p_side_d",`<button class="pv" data-side>${esc(q.side||"Pmc")}</button>`)}
@@ -492,24 +493,35 @@ function propPane(q){
         `<button class="ack" data-ack="${esc(q.traderId)}">${
           (QD.knownTraders||[]).includes(q.traderId)?"✓ "+T("q_trader_acked"):T("q_trader_ack")}</button>`))}
     <div class="tsec"><h5>${T("q_sec_sw")}</h5></div>
-    ${SWITCHES.map(f=>row("q_sw_"+f,"q_sw_"+f+"_d",
-      `<button class="sw" data-sw="${f}" aria-pressed="${!!q[f]}">${q[f]?T("q_on"):T("q_off")}</button>`)).join("")}
-    <div class="tsec" data-sec="q_sec_vx"><h5>${T("q_sec_vx")}</h5></div>
-    <div class="tnote">${T("q_vx_note")}</div>
-    ${VX.map(([p,k])=>row(k,k+"_d",
-      `<button class="sw" data-sw="${p}" aria-pressed="${dig(q,p)===true}">${dig(q,p)===true?T("q_on"):Array.isArray(dig(q,p))?TF("q_grp_n",dig(q,p).length):T("q_off")}</button>`)).join("")}
-    ${chaptersOf(qcur).map(c=>row("q_chap_in","q_chap_in_d",
-      `<button class="pv" data-gochap="${c}">${esc(qname(QD.quests[c]))}</button>`)).join("")}
-    ${qafter(q)?row("q_vx_startAfter","q_vx_startAfter_d",`<span class="pv">${esc(qafterName(q))}</span>`):""}
-    ${qtimed(q)?row("q_vx_timed","q_vx_timed_d",`<span class="pv">${esc(TF("q_vx_timed_v",qtimedName(q),hoursOf(qtimed(q).availableAfter)))}</span>`):""}
-    ${startRows(q)}
-    ${row("q_vx_icon","q_vx_icon_d",`<span class="pv edit" contenteditable="plaintext-only" data-vf="visitapi.icon"
-        data-ph="${esc(T("q_vx_icon_ph"))}">${esc(dig(q,"visitapi.icon")||"")}</span>`)}
-    ${qfold("compat","q_compat","q_compat_e",compatibilityRows(q))}
-    ${qfold("unlock","q_sec_unlock","q_sec_unlock_e",unlockRows(q),(dig(q,"visitapi.unlockDialogue")||[]).length)}${notesRows(q)}${itemsRows(q)}
+    ${STOCK_SW.map(swRow).join("")}
     <div class="tsec"><h5>${T("q_sec_note")}</h5></div>
     ${row("q_p_note","q_p_note_d",`<span class="pv edit" contenteditable="plaintext-only" data-f="note"
         data-ph="${esc(T("q_p_note_ph"))}">${esc(qtext(q,"note"))}</span>`)}
+  </div>`;
+  const storyCard=`<div class="qcard">
+    <div class="tnote">${T("q_vx_note")}</div>
+    ${sub("q_vx_g_flags")}${STORY_SW.map(swRow).join("")}
+    ${sub("q_vx_g_start")}${VX_G.start.map(vxRow).join("")}
+    ${qafter(q)?row("q_vx_startAfter","q_vx_startAfter_d",`<span class="pv">${esc(qafterName(q))}</span>`):""}
+    ${qtimed(q)?row("q_vx_timed","q_vx_timed_d",`<span class="pv">${esc(TF("q_vx_timed_v",qtimedName(q),hoursOf(qtimed(q).availableAfter)))}</span>`):""}
+    ${startRows(q)}
+    ${sub("q_vx_g_finish")}${VX_G.finish.map(vxRow).join("")}
+    ${sub("q_vx_g_after")}${VX_G.after.map(vxRow).join("")}
+    ${dig(q,"visitapi.unlockTraderOnReady")===true?row("q_vx_target","q_vx_target_d",`<button class="pv" data-vxtrader>${esc(qtrader(dig(q,"visitapi.unlockTrader")||q.traderId))}</button>`):""}
+    ${lockRows(q)}${unlockRows(q)}
+    ${sub("q_vx_g_chapter")}${VX_G.chapter.map(vxRow).join("")}
+    ${chaptersOf(qcur).map(c=>row("q_chap_in","q_chap_in_d",
+      `<button class="pv" data-gochap="${c}">${esc(qname(QD.quests[c]))}</button>`)).join("")}
+    ${row("q_vx_icon","q_vx_icon_d",`<span class="pv edit" contenteditable="plaintext-only" data-vf="visitapi.icon"
+        data-ph="${esc(T("q_vx_icon_ph"))}">${esc(dig(q,"visitapi.icon")||"")}</span>`)}
+    ${notesRows(q)}${itemsRows(q)}
+    ${qfold("compat","q_compat","q_compat_e",compatibilityRows(q))}
+  </div>`;
+  return `<div class="tool">
+    ${thead(qname(q),T("q_pane_prop"),"meta")}
+    <div class="tnote">${T("q_prop_note")}</div>
+    ${qfold("stock:"+qcur,"q_card_stock","q_card_stock_e",stockCard,null,{open:!story})}
+    ${qfold("story:"+qcur,"q_card_story","q_card_story_e",storyCard,null,{cls:"story",tag:"VISITAPI",open:story})}
     <div class="tro"><h6>${T("q_sec_ro")}</h6>
       <div class="er">▫ ${T("q_ro_id")}<code>${esc(q._id||qcur)}</code></div>
       <div class="er">▫ ${T("q_ro_file")}<code>${esc(QD.owner[qcur]||"—")}</code></div>
@@ -531,13 +543,16 @@ const noteLinkRows=(q,k)=>{const nid=q.notes?.[k]; if(!nid)return "";
     +`<div class="trow"><span class="tt"></span><button class="add" data-nladd="${k}">${T("q_add_note_item")}</button></div>`;};
 /* 完成后开放访问（visitapi.unlockDialogue，插件 1.3）：这条任务 Success 之后这些商人的「访问」按钮才出现 */
 /* 折叠条（0930 B1，SORA 过审原型）：低频块折成一行；开合记进偏好，数字默认数"开着的开关" */
-const qfold=(id,titleK,emK,inner,n)=>{
+const qfold=(id,titleK,emK,inner,n,card)=>{   /* card.open = 没记过偏好时的默认开合；card.cls / card.tag = 卡的样式类和标题角标（10-16 两张任务卡） */
+  card=card||{};
   if(n==null)n=(inner.match(/aria-pressed="true"/g)||[]).length;
-  return `<details class="qfold" data-qfold="${id}"${pref("fold.q."+id)==="1"?" open":""}>
-    <summary><b>${T(titleK)}</b><u class="${n?"":"n0"}">${n}</u><em>${T(emK)}</em></summary>
+  const p=pref("fold.q."+id), open=p==null?!!card.open:p==="1";
+  return `<details class="qfold${card.cls?" "+card.cls:""}" data-qfold="${id}"${open?" open":""}>
+    <summary><b>${T(titleK)}</b>${card.tag?`<i class="vxtag">${card.tag}</i>`:""}<u class="${n?"":"n0"}">${n}</u><em>${T(emK)}</em></summary>
     <div class="qfbody">${inner}</div></details>`;};
 /* details 的 toggle 不冒泡，捕获段接一次就够 */
-addEventListener("toggle",e=>{const d=e.target;if(d&&d.dataset&&d.dataset.qfold)setPref("fold.q."+d.dataset.qfold,d.open?"1":"");},true);const unlockRows=q=>tsec("q_sec_unlock",(dig(q,"visitapi.unlockDialogue")||[]).length,{k:"unlock",t:"q_add_trader"})
+addEventListener("toggle",e=>{const d=e.target;if(d&&d.dataset&&d.dataset.qfold)setPref("fold.q."+d.dataset.qfold,d.open?"1":"");},true);
+const unlockRows=q=>tsec("q_sec_unlock",(dig(q,"visitapi.unlockDialogue")||[]).length,{k:"unlock",t:"q_add_trader"})
   +`<div class="tnote">${T("q_unlock_note")}</div>`
   +(dig(q,"visitapi.unlockDialogue")||[]).map((id,i)=>`<div class="trow"><span class="tag"><s>${T("q_tag_trader")}</s></span>
     <span class="tt">${esc(qtrader(id)||String(id).slice(0,8)+"…")}</span><button class="dots" data-menu="unlock" data-i="${i}">⋮</button></div>`).join("");
@@ -547,6 +562,19 @@ function unlockMenu(btn){
   if(!rest.length)return qtoast(T("q_unlock_none"));
   qMenu(btn,"q_m_unlock",rest.map(t=>({a:t.id,n:(lang==="zh"?t.zh:t.en)+(t.source==="mod"?" · "+t.from:"")})),null,v=>{
     put(q,"visitapi.unlockDialogue",[...have,v]);hide();qtouch();render();});
+}
+/* 完成后锁住商人（插件 1.3.7 visitapi.lockTraders，服务端 QuestTraderLock）：任务 Success 时把这些商人锁回去——「完成后解锁商人」的反向。
+   10-16 章节二「捕获SORA」用它锁 SORA；以前只能手改 json */
+const lockRows=q=>tsec("q_sec_lock",(dig(q,"visitapi.lockTraders")||[]).length,{k:"lock",t:"q_add_trader"})
+  +`<div class="tnote">${T("q_lock_note")}</div>`
+  +(dig(q,"visitapi.lockTraders")||[]).map((id,i)=>`<div class="trow"><span class="tag"><s>${T("q_tag_trader")}</s></span>
+    <span class="tt">${esc(qtrader(id)||String(id).slice(0,8)+"…")}</span><button class="dots" data-menu="lock" data-i="${i}">⋮</button></div>`).join("");
+function lockMenu(btn){
+  const q=qq(), have=dig(q,"visitapi.lockTraders")||[];
+  const rest=(QD.traders||[]).filter(t=>!have.includes(t.id));
+  if(!rest.length)return qtoast(T("q_unlock_none"));
+  qMenu(btn,"q_m_lock",rest.map(t=>({a:t.id,n:(lang==="zh"?t.zh:t.en)+(t.source==="mod"?" · "+t.from:"")})),null,v=>{
+    put(q,"visitapi.lockTraders",[...have,v]);hide();qtouch();render();});
 }
 const itemsRows=q=>tsec("q_sec_items",(dig(q,"visitapi.items")||[]).length,{k:"item",t:"q_add_item"})
   +`<div class="tnote">${T("q_items_note")}</div>`
@@ -662,18 +690,20 @@ function subLoc(c){
     (QD.locales[L] ??= {})[c.id]=L==="ch"?`完成「${nm}」`:`Complete “${nm}”`;
   }
 }
+/* 挂进章节。回 true = 挂上了；章节不能套章节、更不能挂自己 → 提示并回 false（调用方别再动目标表） */
 function addSub(target,q){
   const s=QD.quests[target];
-  if(!s||target===q._id||isChap(s))return qtoast(T("q_sub_bad"));   /* 章节不能套章节，更不能挂自己 */
+  if(!s||target===q._id||isChap(s)){qtoast(T("q_sub_bad"));return false;}
   const c={conditionType:"Quest",id:NEWID(),index:0,dynamicLocale:false,visibilityConditions:[],parentId:"",
     globalQuestCounterId:"",target,status:[4],availableAfter:0,isFinisher:false};
   ((q.conditions ??= {}).AvailableForFinish ??= []).push(c); subLoc(c); normFin(q);
   /* 10-01：挂进「只在有奖励附件时寄信」的章节——新建时落的「（还没写完成邮件）」占位字反正寄不出去，顺手清掉，免得留着碍眼 */
   if(dig(q,"visitapi.mailRewardsOnly")===true)for(const L of ["ch","en"]){const k=`${target} successMessageText`,v=(QD.locales[L]||{})[k];
     if(v===I18N.zh.q_new_mail||v===I18N.en.q_new_mail)QD.locales[L][k]="";}
+  return true;
 }
 /* 新建子任务：和章节同一个文件、同一个商人，建完直接挂进章节，人还停在章节面。
-   剧情任务的原生弹窗关掉（示例章节也是这么做的，横幅由插件自己出） */
+   canShowNotificationsInGame 不关：剧情任务的原生横幅由插件拦（QuestNotify），关掉反而连插件的横幅也没了（10-29 SORA 定，文案 q_sw_canShowNotificationsInGame_x 同口径） */
 function newSub(ch){
   const nid=createQuest(QD.owner[ch._id],ch.traderId);   /* 必须用返回值：createQuest 里的 render 会把 qcur 拉回章节 */
   addSub(nid,ch); qtouch(); render();
@@ -690,7 +720,7 @@ function chainSubs(q){
   });
   qtouch(); render(); qtoast(TF("q_chain_done",n));
 }
-/* 章节三件套一起设：章节开关 + 隐秘任务（不进商人列表）+ 关原生通知（横幅由 VisitAPI 出，双响过一次） */
+/* 标成章节：只写章节开关。隐秘（notDisplayedQuest）和原生横幅由插件按剧情家族处理（StoryList / QuestNotify），这里不替作者关 canShowNotificationsInGame（10-29 SORA 定） */
 function makeChapter(q){put(q,"visitapi.chapter",true);qtouch();render();}
 function joinChapter(btn){
   const chs=Object.keys(QD.quests).filter(x=>isChap(QD.quests[x])&&!subConds(QD.quests[x]).some(c=>c.target===qcur));
@@ -908,6 +938,10 @@ function wireQuest(){
   M.querySelectorAll("[data-side]").forEach(b=>b.onclick=()=>qPickMenu(b,"q_m_side",
     [{a:"Pmc",n:"Pmc"},{a:"Scav",n:"Scav"}],q.side||"Pmc",v=>{q.side=v;}));
   M.querySelectorAll("[data-trader]").forEach(b=>b.onclick=()=>traderMenu(b));
+  /* 「完成后解锁商人」解锁的是谁（visitapi.unlockTrader，插件 1.3.4）：挑回发布任务的商人自己就把键删掉 */
+  M.querySelectorAll("[data-vxtrader]").forEach(b=>b.onclick=()=>qMenu(b,"q_m_vxtrader",
+    (QD.traders||[]).map(t=>({a:t.id,n:(lang==="zh"?t.zh:t.en)+(t.source==="mod"?" · "+t.from:"")})),dig(q,"visitapi.unlockTrader")||q.traderId,v=>{
+      if(v===q.traderId)del(q,"visitapi.unlockTrader"); else put(q,"visitapi.unlockTrader",v); hide();qtouch();render();}));
   M.querySelectorAll("[data-ack]").forEach(b=>b.onclick=()=>
     ackTrader(b.dataset.ack,!(QD.knownTraders||[]).includes(b.dataset.ack)));
   M.querySelectorAll("[data-sw]").forEach(b=>b.onclick=()=>{
@@ -1153,6 +1187,7 @@ function qAdd(what,btn){
   if(what==="sub")return qMenu(btn,"q_m_sub",[...subPick(q),{a:"__new",n:T("q_m_newsub")}],null,v=>{
     hide(); if(v==="__new")newSub(q); else{addSub(v,q);qtouch();render();}});
   if(what==="unlock")return unlockMenu(btn);             /* 完成后开放访问：从商人表里挑 */
+  if(what==="lock")return lockMenu(btn);                 /* 完成后锁住商人：同一张商人表 */
   if(what==="item")return pickItem(it=>{                 /* 相关物品：直接开物品选择器 */
     const L=((q.visitapi ??= {}).items ??= []); if(!L.includes(it.id))L.push(it.id);
     qtouch();render();},T("q_add_item"));
@@ -1258,10 +1293,11 @@ function qRowMenu(kind,i,btn){
   const L={gate:()=>gates(q),obj:()=>q.conditions.AvailableForFinish,
            failc:()=>q.conditions.Fail,rew:()=>q.rewards[btn.dataset.grp],
            item:()=>(q.visitapi||{}).items||[],unlock:()=>(q.visitapi||{}).unlockDialogue||[],
-           startitem:()=>(q.visitapi||{}).startOnItems||[]}[kind]();
+           startitem:()=>(q.visitapi||{}).startOnItems||[],lock:()=>(q.visitapi||{}).lockTraders||[]}[kind]();
   const row=L[i];
-  if(kind==="unlock"||kind==="startitem"){               /* 完成后开放访问的商人 / 拿到就开始的物品：只有"摘掉"，空了就把键删掉 */
-    qMenu(btn,"q_m_row",[{a:"del",n:T("q_a_del")}],null,()=>{L.splice(i,1);if(!L.length)del(q,kind==="unlock"?"visitapi.unlockDialogue":"visitapi.startOnItems");hide();qtouch();render();});
+  if(kind==="unlock"||kind==="startitem"||kind==="lock"){   /* 完成后开放访问 / 锁住的商人、拿到就开始的物品：只有"摘掉"，空了就把键删掉 */
+    const key={unlock:"visitapi.unlockDialogue",startitem:"visitapi.startOnItems",lock:"visitapi.lockTraders"}[kind];
+    qMenu(btn,"q_m_row",[{a:"del",n:T("q_a_del")}],null,()=>{L.splice(i,1);if(!L.length)del(q,key);hide();qtouch();render();});
     return;}
   if(kind==="item"){                                     /* 相关物品：标类型（物品/配方/商品）或摘掉 */
     const acts=["item","craft","offer"].map(k=>({a:k,n:T("q_a_it_"+k)})).concat([{a:"del",n:T("q_a_del")}]);
@@ -1462,15 +1498,17 @@ function drawItems(){
     closeItems(); cb&&cb(it);});
 }
 
-/* ══════════════ 保存 ══════════════ */
+/* ══════════════ 保存 ══════════════
+   回 null＝存好了 / 本来就没改；回一句话＝没存成的原因（对话页的「保存」连任务库一起存，靠它说清楚，10-26） */
 function questSave(force){
   document.activeElement?.blur();
-  if(!QD?.ok||qSaving||!qdirty())return;
+  if(!QD?.ok||!qdirty())return Promise.resolve(null);
+  if(qSaving)return Promise.resolve(T("q_saving"));
   const loaded=QD, snapshot=qsnap(), baseLocales=JSON.parse(qBase||"[{},{}]")[1];
   const s=$("qsaved");
   /* 同一个 id 在两份文件里（dup_id）：下面按 owner 组装只会把它装进一份，另一份收到去掉它的内容
      甚至 {} → 那份文件被删。这种状态不许保存，先让作者在文件里清掉重复（2026-09-08 审查） */
-  if((QD.issues||[]).some(x=>x.code==="dup_id")){if(s)s.textContent=T("q_dup_nosave");return;}
+  if((QD.issues||[]).some(x=>x.code==="dup_id")){if(s)s.textContent=T("q_dup_nosave");return Promise.resolve(T("q_dup_nosave"));}
   if(s)s.textContent=T("q_saving");
   /* 载入时有哪些文件，就发哪些文件；每个文件带上属于它的全部任务。
      ⚠️ 先把每个文件铺成空对象这一步不能省：删掉某文件的最后一个任务后，
@@ -1491,21 +1529,23 @@ function questSave(force){
   return api("/api/quests",{method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({stamp:QD.stamp,force:force===true,files:changed,locales,baseFiles:qDiskFiles,baseLocales})})
     .then(d=>{
-      if(QD!==loaded)return;
+      if(QD!==loaded)return T("q_dirty");
       QD.stamp=d.stamp; QD.issues=d.issues||[];
       if(d.files)QD.files=d.files;          /* 空掉的文件已经被服务端删了，别再往里发 */
       qBase=snapshot; qDiskFiles=sentFiles;
       render();
       const e=$("qsaved"); if(e)e.textContent=T(qdirty()?"q_dirty":"q_saved");
       qRestartHint();
+      return null;
     })
     .catch(async e=>{
-      if(QD!==loaded)return;
+      if(QD!==loaded)return T("q_dirty");
       const msg=String(e.message||"");
       /* 409：文件在编辑器外面被改过了。别默默盖掉，让人自己选 */
-      if(msg.includes("stale")){staleAsk();return;}
-      if(msg.includes("dup_id")){const el=$("qsaved"); if(el)el.textContent=T("q_dup_nosave");return;}
-      const el=$("qsaved"); if(el)el.textContent=TF("q_savefail",msg.slice(0,80));
+      if(msg.includes("stale")){staleAsk();return T("q_stale_ask");}
+      const why=msg.includes("dup_id")?T("q_dup_nosave"):TF("q_savefail",msg.slice(0,80));
+      const el=$("qsaved"); if(el)el.textContent=why;
+      return why;
     }).finally(()=>{qSaving=false;});
 }
 function staleAsk(){
@@ -1789,8 +1829,8 @@ function chainUp(id,up=qprereq){
   const walk=x=>up(x).forEach(p=>{if(QD.quests[p]&&!seen.has(p)){seen.add(p);walk(p);}});
   walk(id); return seen;
 }
-/* 图上的操作没有"哪一行变了"这种反馈，所以给一句话提示，用页头那块"未保存"的位置 */
-function qtoast(msg){const e=$("qsaved");if(e){e.textContent=msg;
+/* 图上的操作没有"哪一行变了"这种反馈，所以给一句话提示，用页头那块"未保存"的位置；不在任务 / 章节页（对话页的滑出面板）就弹 say()，别无声 */
+function qtoast(msg){const e=$("qsaved");if(!e){if(typeof say==="function")say(msg);return;}if(e){e.textContent=msg;
   clearTimeout(qtoast._t);qtoast._t=setTimeout(()=>{const x=$("qsaved");if(x)x.textContent=qdirty()?T("q_dirty"):"";},2600);}}
 
 /* 从出口方块拖出一条线。松手落在哪张卡上，就把那张卡设成"需要先完成本任务" */

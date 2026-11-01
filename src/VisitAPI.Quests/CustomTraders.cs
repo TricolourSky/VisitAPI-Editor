@@ -79,7 +79,7 @@ public static class CustomTraders
     /// 和插件同口径：文件夹名得是 24 位 id、base.json 的 _id 得和它一致，否则插件不注册、这里也不算；名字取包文案的「&lt;id&gt; Nickname」（游戏里显示的就是它）。</summary>
     static IEnumerable<TraderOpt> FromPacks(string mod)
     {
-        foreach (var p in PackLayout.Discover(mod).Where(x => !x.IsLegacy))
+        foreach (var p in PackLayout.Discover(mod))
         {
             var dirs = PackLayout.TraderDirs(p);
             if (dirs.Length == 0) continue;

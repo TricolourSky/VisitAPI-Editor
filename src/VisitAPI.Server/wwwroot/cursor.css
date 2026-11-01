@@ -135,7 +135,7 @@
    浏览器默认样式会自己插一脚的元素（输入框的工字、按钮的箭头）。 */
 html{cursor:var(--cur)}
 input:not([type="range"]):not([type="checkbox"]):not([type="radio"]),
-textarea,[contenteditable="true"]{cursor:var(--cur-t)}
+textarea,[contenteditable]:not([contenteditable="false"]){cursor:var(--cur-t)}   /* 全站的可编辑格都是 plaintext-only，写 "true" 一个都匹配不上 */
 select,option,input[type="range"],input[type="checkbox"],input[type="radio"],
 a[href],summary,button:not(:disabled){cursor:var(--cur-p)}
 button:disabled,[aria-disabled="true"]{cursor:var(--cur)}

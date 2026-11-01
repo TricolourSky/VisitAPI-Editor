@@ -238,7 +238,8 @@ public static class AssortApi
         var batch = new FileBatch();
         foreach (var name in (r.Files ?? []).Keys) store.SaveFile(name, batch);
         if (acceptedStamp != Stamp(ws)) return Results.Json(new { error = "stale" }, statusCode: 409);
-        batch.Commit();
+        try { batch.Commit(); }   // 备份根写不进去 / 现役被占：说原因，不留无正文 500（10-29）
+        catch (Exception e) { Console.WriteLine($"[assort] 保存失败 / save failed: {e}"); return Results.Json(new { error = "write_fail", why = e.Message }, statusCode: 500); }
 
         var fresh = Load(ws);
         return Results.Json(new { ok = true, stamp = Stamp(ws), issues = AssortValidator.Run(fresh, Idx(ws)) });

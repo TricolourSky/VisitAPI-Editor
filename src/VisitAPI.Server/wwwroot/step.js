@@ -20,7 +20,8 @@ Object.assign(I18N.zh,{
   st_talk_name:"访问 {0}",st_talk_desc:"回去找 {0} 谈谈。",st_talk_obj:"回到主菜单访问 {0}",st_talk_opt:"和 {0} 谈谈。",
   st_wait_wname:"等待",st_wait_wdesc:"等 {0} 联络你。",st_wait_wobj:"等待 {0} 联络你",
   st_wait_rname:"联络",st_wait_rdesc:"{0} 会联系你。",st_wait_robj:"回应 {0} 的联络",st_wait_opt:"回应 {0} 的联络。",
-  st_ph_npc:"（这段对话还没写）",st_ph_end:"（结束）"
+  st_ph_npc:"（这段对话还没写）",st_ph_end:"（结束）",
+  st_bad_start:"剧本文件头的 start: 指向一个不存在的节点，没法往开场加选项——先在对话页修好它。"
 });
 Object.assign(I18N.en,{
   st_btn:"+ Add a step",st_title:"What kind of step",st_go:"Add to chapter",st_will:"The editor will",
@@ -40,7 +41,8 @@ Object.assign(I18N.en,{
   st_talk_name:"Visit {0}",st_talk_desc:"Go back and talk to {0}.",st_talk_obj:"Return to the main menu and visit {0}",st_talk_opt:"Talk to {0}.",
   st_wait_wname:"Waiting",st_wait_wdesc:"Wait for {0} to contact you.",st_wait_wobj:"Wait for {0} to contact you",
   st_wait_rname:"Contact",st_wait_rdesc:"{0} will contact you.",st_wait_robj:"Answer {0}'s call",st_wait_opt:"Answer {0}'s call.",
-  st_ph_npc:"(this dialogue is not written yet)",st_ph_end:"(end)"
+  st_ph_npc:"(this dialogue is not written yet)",st_ph_end:"(end)",
+  st_bad_start:"The dialogue file's start: points at a node that doesn't exist, so no option can be added to the opening — fix it on the dialogue page first."
 });
 
 const STEP_KINDS=["visit","wait","talk","transit","raw"];
@@ -92,6 +94,8 @@ async function stepApply(ch){
   const S=STEP,tn=qtrader(ch.traderId)||"",L=ch.conditions.AvailableForFinish;
   /* 「等待 / 对话」都是接在某一步后面的；章节还空着就没得接 */
   if((S.k==="talk"||S.k==="wait")&&!QD.quests[S.after])return say(T("st_need_prev"));
+  /* start: 指向不存在的节点时解析只给警告：下面 dlg() 会在 doc.nodes[doc.start] 上抛，而任务那时已经建好挂进章节——建了一半、再点又建一对。动 QD 之前先退 */
+  if((S.k==="talk"||S.k==="wait")&&!doc.nodes[doc.start])return say(T("st_bad_start"));
   /* 新建一条挂进本章的子任务：名字、描述两种语言都落上，完成信留空（没附件本来就不寄） */
   const quest=(name,desc)=>{const id=createQuest(QD.owner[ch._id],ch.traderId),q=QD.quests[id];q.QuestName=name;
     for(const l of ["ch","en"]){QD.locales[l][q.name]=name;QD.locales[l][q.description]=desc;QD.locales[l][q.successMessageText]="";}

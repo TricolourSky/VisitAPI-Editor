@@ -20,7 +20,7 @@ public sealed record DlgTrigger(string File, string Kind, string Place, string N
 ///
 /// **回写必须走 DialogWriter，不能让前端拼字符串。** 前端那份 JS 的 toDlg() 已经因为
 /// 漏吐字段丢过一次数据（见 Memory 阶段 5）；.dlg 里还有作者写的注释和手填坐标，
-/// 挂接只替换目标选项行，其余原文字节由 TextFile 保留；选项语法仍交给 DialogWriter。
+/// 挂接只替换目标选项行，其余各行的字由 TextFile 保留（换行统一成文件主用的那一种：混合 CRLF / LF 的文件会被归一，内容无损）；选项语法仍交给 DialogWriter。
 /// </summary>
 public static class DlgLinks
 {
@@ -132,8 +132,7 @@ public static class DlgLinks
         {
             case "accept":    if (add) { if (!o.AcceptIds.Contains(questId)) o.AcceptIds.Add(questId); } else o.AcceptIds.Remove(questId); break;
             case "complete":  if (add) { if (!o.CompleteIds.Contains(questId)) o.CompleteIds.Add(questId); } else o.CompleteIds.Remove(questId); break;
-            case "handover":  o.HandoverId  = add ? questId : Clear(o.HandoverId, questId);
-                              if (!add && o.HandoverId == null) o.HandoverLabel = null; break;
+            case "handover":  o.HandoverId  = add ? questId : Clear(o.HandoverId, questId); break;
             case "setstatus": o.SetStatusId = add ? questId : Clear(o.SetStatusId, questId); break;
         }
 

@@ -19,18 +19,21 @@ public static class DlgJson
     public sealed record Head(string K, int I, string V);
     public sealed record Cond(string F, bool Le, double V);
     public sealed record When(string Node, List<Cond>? Conds);
-    public sealed record Act(string Kind, string Q, string? Label);
+    public sealed record Act(string Kind, string Q);
     public sealed record Gate(string Kind, string Q, List<int>? S);
     public sealed record Standing(string? Who, double D);
     public sealed record SetSt(string Q, int V);
     public sealed record VarRef(string N, int V);   // 分支记号：名字 + 整数
+    /// <summary>`confirm: 键名 [-> 节点]`：关键抉择窗。No 为空 = 点「否」退回选项页</summary>
+    public sealed record Confirm(string? Key, string? No);
     // Tr / NpcTr / NameTr / TrigTr：译文（语言代码 → 文字，DialogLangs 的译文行）；TrigTr 和 Triggers 按下标对齐
     public sealed record Narr(string? Text, string? Bg, string? Anim, string? Audio, List<string>? Lead, Dictionary<string, string>? Tr = null);
     /// <summary>`ifitems`：Q 为空 = 用本选项 handover: 的那条任务</summary>
     public sealed record Items(string? Q);
     public sealed record Opt(string? T, string? To, Act? Act, Gate? Gate, Gate? Gate2,
         bool Once, bool Always, Standing? Standing, SetSt? Setst, Items? Ifitems, List<string>? Lead,
-        VarRef? Setvar = null, VarRef? Ifvar = null, List<Act>? ExtraActs = null, Dictionary<string, string>? Tr = null);
+        VarRef? Setvar = null, VarRef? Ifvar = null, List<Act>? ExtraActs = null, Dictionary<string, string>? Tr = null,
+        Confirm? Confirm = null);
     // NpcAt：台词排在第几条旁白之后（前端不送就是 null → 模型的 -1 → 老规矩"台词在最后"）
     public sealed record Node(string Name, string? Bg, string? Anim, string? Bgm, string? Npc, string? Audio,
         string? Jump, List<Narr>? Narr, List<Opt>? Opts,
@@ -102,9 +105,10 @@ public static class DlgJson
             var ids = (action.Q ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
             if (action.Kind == "accept") o.AcceptIds.AddRange(ids);
             else if (action.Kind == "complete") o.CompleteIds.AddRange(ids);
-            else if (action.Kind == "handover") { o.HandoverId = action.Q; o.HandoverLabel = Nz(action.Label); }
+            else if (action.Kind == "handover") o.HandoverId = action.Q;
         }
         if (p.Setst != null) { o.SetStatusId = p.Setst.Q; o.SetStatusValue = p.Setst.V; }
+        if (!string.IsNullOrWhiteSpace(p.Confirm?.Key)) { o.ConfirmKey = p.Confirm.Key.Trim(); o.ConfirmNo = Nz(p.Confirm.No?.Trim()); }
         if (p.Ifitems != null) { o.IfItems = true; o.IfItemsId = Nz(p.Ifitems.Q); }
         foreach (var g in new[] { p.Gate, p.Gate2 })
         {
@@ -133,21 +137,24 @@ public static class DlgJson
 
     /// <summary>
     /// 正文守卫。.dlg 没有转义：台词/旁白/选项文字里出现 ` | `、行首的 `- ` `>` `->` `#` `//` `<名字>`，
-    /// 选项文字里出现 ` -> `，handover 的说明里出现 `,` —— 写出去合法、再读回来就变身（跳转丢、台词变跳转、说明被截）。
+    /// 选项文字里出现 ` -> ` —— 写出去合法、再读回来就变身（跳转丢、台词变跳转）。
     /// 写手不能改作者的字，只能拒写；JS 那边的 badTexts() 同一套规则，让作者当场看见。
     /// </summary>
     static readonly System.Text.RegularExpressions.Regex Lead = new(@"^(- |>|->|#|//|<[A-Za-z0-9_.\-]+>)");
+    static readonly System.Text.RegularExpressions.Regex NodeName = new(@"^[A-Za-z0-9_.\-]+$");
     public static List<string> BadTexts(DialogTree t)
     {
         var bad = new List<string>();
         static bool Text(string? s) => s != null && (s.Contains('\n') || s.Contains('\r') || s.Contains(" | ") || s.TrimEnd().EndsWith(" |") || Lead.IsMatch(s.TrimStart()));
+        // 台词独占一行、没有前缀：以语言代码开头（`en: 你好`）读回来是译文行，只有一个 `-` 读回来是空选项——两种都丢台词（10-29；JS badNpc 同一条）
+        static bool Npc(string? s) => s != null && (DialogLangs.TryMatch(s.Trim(), out _, out _) || s.Trim() == "-");
         // 译文行整行都是文字、不切指令，唯一能把它写坏的是换行（JS badTexts 同一条）
         static bool Nl(string? s) => s != null && (s.Contains('\n') || s.Contains('\r'));
         foreach (var kv in t.NameTr) if (Nl(kv.Value)) bad.Add($"trader {kv.Key}");
         for (var i = 0; i < t.Triggers.Count; i++) foreach (var kv in t.Triggers[i].Tr) if (Nl(kv.Value)) bad.Add($"trigger {i + 1} {kv.Key}");
         foreach (var n in t.Nodes.Values)
         {
-            if (Text(n.NpcText)) bad.Add($"<{n.Name}> npc");
+            if (Text(n.NpcText) || Npc(n.NpcText)) bad.Add($"<{n.Name}> npc");
             foreach (var kv in n.NpcTr) if (Nl(kv.Value)) bad.Add($"<{n.Name}> npc {kv.Key}");
             for (var i = 0; i < n.Narration.Count; i++)
             {
@@ -158,8 +165,10 @@ public static class DlgJson
             {
                 var o = n.Options[i];
                 if (Text(o.Text) || (o.Text ?? "").Contains(" -> ") || (o.Text ?? "").TrimEnd().EndsWith(" ->")) bad.Add($"<{n.Name}> #{i + 1}");
-                if ((o.HandoverLabel ?? "").Contains(',')) bad.Add($"<{n.Name}> #{i + 1} handover");
                 foreach (var kv in o.Tr) if (Nl(kv.Value)) bad.Add($"<{n.Name}> #{i + 1} {kv.Key}");
+                // confirm: 键名一个词、不含 `,` / `|` / `->`；「否」去处是节点名（ASCII）。写出去的 `confirm: a,b` 下次读回按 `,` 切成未知指令 → Loss，文件拒存（10-29；JS badTexts 同一条）
+                if (o.ConfirmKey != null && (o.ConfirmKey.Any(char.IsWhiteSpace) || o.ConfirmKey.Contains(',') || o.ConfirmKey.Contains('|') || o.ConfirmKey.Contains("->"))) bad.Add($"<{n.Name}> #{i + 1} confirm");
+                if (o.ConfirmNo != null && !NodeName.IsMatch(o.ConfirmNo)) bad.Add($"<{n.Name}> #{i + 1} confirm ->");
             }
         }
         return bad;

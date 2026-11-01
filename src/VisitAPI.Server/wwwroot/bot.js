@@ -33,7 +33,8 @@ let bBase = "";         /* 上次载入/保存时的整包快照。判"脏"跟�
 let bWas = {};
 let bLoading = false;
 let bTab = "body";      /* 右边看哪一页 == 左边哪一组点亮，同一个变量 */
-let bq = "";            /* 搜索词 */
+let bq = "";            /* 衣柜的搜索词 */
+let bq2 = "";           /* 「选 BOT」弹窗的搜索词：和衣柜的分开，不然弹窗里敲的词会留到衣柜当过滤条件 */
 const bDef = {};        /* bot 类型 → 原版 appearance。拉回来就缓存，别每次恢复都问一遍服务端 */
 
 /* 语音严格说不是"部位"，但作者只关心"我做的语音怎么装上去"，
@@ -423,7 +424,7 @@ async function bBack(k) {
 
 /* ── 选 BOT ── */
 function bWhoPick() {
-  bq = "";
+  bq2 = "";
   bModal(T("b_choose"), bWhoHtml, close => {
     document.querySelectorAll("[data-bot]").forEach(el =>
       el.onclick = () => { bcur = el.dataset.bot; close(); render(); });
@@ -432,7 +433,7 @@ function bWhoPick() {
 }
 
 function bWhoHtml() {
-  const q = bq.trim().toLowerCase();
+  const q = bq2.trim().toLowerCase();
   const rows = Object.keys(BD.files || {}).filter(n => !q || btype(n).includes(q)).map(n => {
     const t = btype(n);
     const bad = (BD.issues || []).some(x => x.questId === n && x.level === "err");
@@ -441,7 +442,7 @@ function bWhoHtml() {
       <span class="bttile">${bDraw("", t, "head")}</span>
       <b>${esc(t)}</b><i>${bad ? "!" : ""}</i></button>`;
   }).join("");
-  return `<input class="btq" id="bQ2" placeholder="${T("b_search_bot")}" value="${esc(bq)}">
+  return `<input class="btq" id="bQ2" placeholder="${T("b_search_bot")}" value="${esc(bq2)}">
     <div class="btlist">${rows || `<div class="btempty">${T("b_nohit")}</div>`}</div>
     <div class="mdacts" style="padding:0;margin-top:.5rem">
       <button class="btn pri" id="bNew"><span>＋ ${T("b_newbot")}</span></button></div>`;
@@ -467,7 +468,7 @@ function bModal(title, body, wire) {
     $("bMd").innerHTML = body();
     const q = $("bQ2");
     if (q) {
-      q.oninput = () => { bq = q.value; paint(); const n = $("bQ2"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };
+      q.oninput = () => { bq2 = q.value; paint(); const n = $("bQ2"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); };
       q.focus();
     }
     wire(close);

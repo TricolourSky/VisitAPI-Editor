@@ -479,6 +479,29 @@ svg{display:block}
 .gtools button.pri:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 5px 14px rgba(var(--y-rgb),.3)}
 .gtools .sep{width:24px;height:1px;background:var(--line-2);margin:.3rem 0}
 .ghint{display:none}
+/* 1.3.7 找节点 / 台词：数据头里、刻度条右边的一格（10-16 SORA：浮在流程图上「看着怪」），命中清单往下挂；命中的节点标题描黄 */
+.gfind{position:relative;z-index:30;flex:0 1 240px;min-width:140px;margin-right:.6rem}
+.gfind input{width:100%;box-sizing:border-box;font:12px/1.4 var(--mono);padding:.35rem .55rem;background:var(--panel);color:inherit;border:1px solid var(--line-2);outline:0}
+.gfind input:focus{border-color:var(--y)}
+.gfind .hits{position:absolute;top:calc(100% + 3px);left:0;min-width:100%;width:max-content;max-width:440px;display:flex;flex-direction:column;max-height:46vh;overflow:auto;background:var(--panel-2);box-shadow:0 0 0 1px var(--line-2),0 12px 30px rgba(0,0,0,.5)}
+.gfind .hits button{text-align:left;border:0;background:transparent;color:inherit;padding:.3rem .55rem;font-size:11px;cursor:var(--cur-p);box-shadow:none}
+.gfind .hits[hidden]{display:none}   /* 上面的 display:flex 会盖掉 hidden 属性的 UA 规则：清单关不掉、空输入时留一条影子 */
+.gfind .hits button:hover{background:rgba(var(--y-rgb),.12)}
+.gfind .hits b{color:var(--y);font-family:var(--mono);font-weight:600;margin-right:.45rem}
+.gnode.hit .ghead{outline:2px solid var(--y);outline-offset:1px}
+.grow .rsv.ext{cursor:var(--cur-p);text-decoration:underline dotted}
+.grow .rsv.ext.bad{color:var(--err);border-color:var(--err)}   /* 跨剧本目标缺文件 / 缺节点：图上也标红，不只顶栏那行字 */
+/* 1.3.7 关键抉择窗的两张图：预览 + 挑一对 */
+.cfart{display:flex;gap:8px;flex-wrap:wrap;margin:.35rem 0 .2rem}
+.cfart figure{margin:0;width:124px;font-size:10px;color:var(--ink-3)}
+.cfart img,.cfart .nopic{width:124px;height:72px;object-fit:cover;background:#000;border:1px solid var(--line-2);display:flex;align-items:center;justify-content:center;box-sizing:border-box}
+.cfart .miss figcaption{color:#e07a7a}
+.cfart figcaption{overflow-wrap:anywhere;margin-top:2px}
+.cfpick{display:flex;flex-wrap:wrap;gap:6px}
+.cfpick button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px;height:auto;
+  background:transparent;border:0;box-shadow:inset 0 0 0 1px var(--line-2);color:var(--ink-2);cursor:var(--cur-p)}   /* 照 .opts2 button，别落成浏览器默认灰按钮 */
+.cfpick button:hover{color:var(--y);box-shadow:inset 0 0 0 1px var(--y)}
+.cfpick img{width:100px;height:58px;object-fit:cover;border:1px solid var(--line-2)}
 
 /* 节点卡：顶部规格条 + 右侧型号码，照实物卡片的做法 */
 .gnode{position:absolute;width:200px;background:var(--node-bg);
@@ -928,6 +951,7 @@ svg{display:block}
 <link rel="stylesheet" href="/ui/bot.css">
 <link rel="stylesheet" href="/ui/assort.css">
 <link rel="stylesheet" href="/ui/back.css">
+<link rel="stylesheet" href="/ui/drawer.css">
 <canvas id="sky"></canvas>
 <div class="shell">
   <nav class="nav" id="nav">
@@ -965,7 +989,9 @@ svg{display:block}
 <script>
 const ICON={talk:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeCAYAAAA7MK6iAAAABWZkRUNSJJPjAOWrYpkAAAUWSURBVHgB5cRjtCVn2oDh+3mravPY57RtxLYzM0kGydi2bdu2EYxi22bbPH2szap6n2/Vj7PWXr06mWimZ773x3UBsD8YgP3BAOwPBqAWIIAHpIAMkAPyQN2TAeSBHJABUoAHCEAtAzAJEMAHMkA90AK0A11PBdABtAD1QAbwAQGYZAAmAQZIAXVAOzAVmAXMAeY+GcAcYCYwFWgH6oAUYAAmGYBJgAdkgOaf/erX77/9nvtuvfO+B264874HrrrzvgeueDLuvO+Bq+6874Ebbr/nvlt//uvffgBoBjKABzDJAEwCDJAGGpYuW/7aKI6Dnb17eDqiKA6WLF36GqARSAMGYJIBmAQYIAXkjDFe/+AQU7o6eTr6h4YwxnhAFkgBBmCSAZgECOABKYBJhx90wLcPP+iAzxx+0AEfOvygA967L4cfdMCHDj/ogM8cftAB3waYBKQADxCASQZgEiAJwABM+uRnP7fyC1/+yqFf+fo3jvzaN7999L585evfOPILX/7KoZ/87OdWAkwCDCAJgEkG4F95znOfd8LJp5525vEnnnTOsccf/8J9Of7Ek845+dTTznzOc593AsC/YgD+lcMPOuAzhx90wDsOP+iAVx9+0AEvPfygA15++EEHvPLwgw54zeEHHfC6ww864A2HH3TA2w4/6IAPHX7QAV8G+FcMwL/yqc9+/pgvfvVrp3/tm98+6xvf+e4LvvbNb7/gK9/45gu++NWvvejzX/rKuZ/94pfO/fTnvvCCT3z6M8/5yMc/cTzAv2IA/pUzn/vck046+ZTnHnv88S88+phjzz32+ONfePwJJz7/pJNPee4pp512xmmnn3HaGc95zsnPPevs4855wQuPKJXLADwRA7A3QAEmHX7QAV86/KADPnT4QQe87fCDDnjL4Qcd8N7DDzrgkwA7e/ewt6GRUQASgALszQBMAhSwQAww6WOf/PSxn/rs50/77Be+eM5nv/DFF3zqs59/3sc++anTAf4VIAYsoACTDMAkQIEQKAMEgU+pXOasc845+sznPvek084489TEmc997olnnfP8o0rlMgD7EgQ+AEAZCAEFmGQAJgExUAXGi8XCro7WVrKZDAB7GxwZYWhkFN/36WxvY0pXJ7U6WluZmJjYCYwDVSAGmGQAJgExUAZGvvnVr77poQcf+P0jDz30z4cefOCSB+6//7J77r77qjtvv/2G7du2bWttasL3fTrbWikVCqN33n779ffcffdVD9x33+UPP/TgxQ89+MDvv/X1r74FGAHKQAwwyQBMAixQBsYuu/SSh9/8+td96Y2ve81n3/z6133+rW98/Zfe+dY3f+s973z7zzasX/8QQGdbKxMTE8Of+sTHPvOed779G+9865u/+NY3veFzb3rdaz/z5te/7kuXX3rpQ8AoUAYswCQDMAlQIAKKwDCwB9gJbJ8E7Kirrx8FKBWLA1/47Gc+eMdtt90FbAK2ANuAncAeYBgoARGgAJMMwCRAAQtUgSIwDgwDQ8BgAtjT0FA/VqlU9nzz6197643XX3cPsAPYAwwAQ8AwMA4UgSpgAQWYZABqAZoALBABIVAFKkABGBGRtb//7W9ecunF/7wX2AMMAxNAGagAIRABFtAEQC0D8GQAFgiB4qte9tLf/eKnP3kIGALGgTIQAwrwZBiAJwuIgApQBApAEagAMaAAT5YBeDIATQAxECaAGLCAAjwVBuDJAnRfAJ4qA7A/GID94f8Ajrn2SpAlXikAAAAASUVORK5CYII=",quest:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeCAYAAAA7MK6iAAAABWZkRUNSJJPjAOWrYpkAAAYoSURBVHgB5cRjtCVn2oDh+3mravPY57RtxLYzM0kGydi2bdu2EYxi22bbPH2szap6n2/Vj7PWXr06mWimZ773x3UBsD8YgP3BAOwPBmB/MABPBBDAAwIgDeSAPFAH5IEckAECwAPMJMADDCAJgEkGYF8AAQwQABmgHmhJAG1AK9AGtALNQAOQAzIJIJcAskAK8AABSBiAvQECGCAAckAz0Aa0Ax1A+ySgIwG0J4BWoG0S0ATkAB8QgIQB2BsgQADUAc1A+5e/9o2XXHX9jX++874H7rvzvgfumXTnfQ/ce8Mtt136ne//8I1ADzAVmPbu973/zEuvuubXL3vFK5cDdUAAGICEAagFCBAAWaARaLvgb//44gknnfTZxsbGxaVSaff2bduuWvXYY3/YtHHjpYVCYXs2l5t6+JFHvu/SK6/+KTDz8COOPOTFL33Z99ra2o5713vfdzmQBQJAABIGoBbgASmgHmi55Iqrfjh9xowzwjAc/+ff//aFE44+8mXnPv/sT7/uVa/4zsvOe9HnTzr26Ff99te/+uTExMSetvb2xZddfe03v/y1r3/OGOMBjI+NrQEE0ARAwgBMAgTwgCzQ8K3vff+l7R0dh4TV6sTb3/ym9375C5+/GSgAY8AoMAJM/PgH37/v5OOO+fjWLVvWt7a2dqfSmXqArVu23HnKCce9CagAEaAACQMwCRAgBeRmzJzZdsSRR70b4Iff/943Hn7owWHAAjEQAWWgAoQAJ51y6sx0JlMfRhGeZ1izevV9L37h878KjANFoAooQMIATAIMkAKyb3/nu08XEW9gYGD9X/70xw3z5s9vvPTKq7/+mc9/4TlAcwJoBBpe+opXrvziV776ia6urq5yuQLA6lWPPQaMAxNACYgABUgYgEmAAXwgmDV79oEA11x5xWUAv/3jn3/S1t5+wOlnPudzH/vkp14KzARmvPTlrzju3e9935cAEqgdBzjy6KMPAcpAFYgACyhAwgBMAgQwgJfNZlsAhoaGxoMgsGNjY7sBEmed8/z3vP6Nb3rOKaeddtS73vu+zwIkLrvk4qve8463/wSgrq6+EYgAC2gCYJIBmARoAiCKohLAwkWLpoRhGJ5+0gkfXL1q1XUAiTe+5a1v/twXv/xBETEAD9x//y2f/8ynr5w7b54PEMdRGYgBTQDUMgCTAAtEQNjXt2cDwIoDDjwaUKD82le+/PsPPnD/5QCVapVCqWQAHn7owRvf+sbX/xaYeOWrX3MKwPDw8GYgSgAKUMsATAIUCIHypRf/8yqAtra2+S99+SsWAAqU3/KG1//sqiuv+E06laIul+PBB+6/9k2ve+2vgcoxxx3XMnXatKUAd9x22+VAGagCFqCWAZgEWCAEihf/4x/rdmzffgPAW9/xzg/PnjOnBQiA+NMf/9hld95++0WrHnv0hre84fW/B2xLS2v2o5/45NsAxsZGN33nm9+4DSgCVcAC1DIAtYAqUATG3vz6134+juNSKpVq+OVvfvfN933wQ8cBaYD3vPPtf33dq175S0Bf9opXLrng7//4YktL6wyAn/34x58DRoECEAIKUMsATAIUsEAFGBscHNzz4x98/x3lcnkom8u1nfeSl37gsquv/cpv//int/34Z794+c9+9etXX3rl1Z9613vf95G6urp2QP920YUfv+iC8x8ARoESEAMKUMsA1AIUCIECMPSH3/32zve84+2v2rF9+w0Ara2tcxcsXHTCAQcd9NzlK1ae0tbePhegt7f3vp/86Idv+dqXv3QpMARMAFXAAuzNANQCFIiBCjAODDz4wP1rX3TOWR/85te/+uoHH7j/t1s2b75m584dt27duuX6Rx955I+/+dUv33HOc854229++YubgX5gFCgDMaAAezMAewMUiIEKMA4MAr0X/uUvd7zlDa//xkte9IIPv/Cs5733xS94/gff8JpXfe0nP/zBNcAuoB8YBUpABCjAvhiAfQEUiIEKMAEMA31AL7AL2AnsSgB9wBAwDpSBGFCAx2MAHg+ggAUioARMACPAMDCUAEaAcaAEhIAFFOCJGIB/BdAEEAMRUAUqQBWIgBjQBMCTYQD2BwOwPxiA/eH/AFwPK1m8mZwRAAAAAElFTkSuQmCC",finish:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAeCAYAAAA7MK6iAAAABWZkRUNSJJPjAOWrYpkAAAPkSURBVHgB5cRjtCVn2oDh+3mravPY57RtxLYzM0kGydi2bdu2EYxi22bbPH2szap6n2/Vj7PWXr06mWimZ773x3UBsD8YgP3BAOwPBmB/MAD7gwF4tgCSAEwCkATA3gzAswEwgA9kgFwCyAA+YABqGYBnChDAB7JAA9CcAOqBDOADAjDJADwTgAABkAOagc5f//6PH/rj+Rd8EmgBcoAPCMAkA/B0AQL4QAZoBLo+/6WvvHLR4sVvnzN33hv/8JcL3g9kAA8QgEkGYG+AJACTACQBMAkQwAMyQCPQ8bZ3vuvUk0455T2AAHielwUEYG8GoBZgAB/IALkEkAF8wACSADwgAzQCHS9/5auOeenLX/FRY4wPsHXLlhtf+dIXfxeoAjGgAJMMwCRAAA/IAPVAC9AKNAF5IAAM4AEpoB5oO+2MMw9889ve/pkgCLIAO3fsuP81r3z556MoGgFKQAQowCQDUAvwgSzQ8sfzL/jE7/98/ieBLqAFqAPSQAZoANpXHnDgwg9+5KNfSKVS9QD9fX1r3/W2t366VCz2AqNACYgAahmASYAAHpD54/kXvG/O3HlvnDd//ut/8otffgiYArQDLUAz0DFr9uxZX/ra175QV1fXATA6Orrjfe9+58d27tyxBRgExoEQ0ATAJAOwN0CsVQ8gsfKAA1/yg5/89F3AVGAKMLWpqWnGd37wwy+1tLTOAZiYmOj7xEc//OH169ZtAAaBcaAKWEABahmASYACMVB95Utf/IOHHnzgLwCJgw859EXf+cEP3wHMMsbM+sFPfvbxzs6uxQCVSmX8G1/9ysfvueuu1cAAMAZUAQsowN4MQC0gAkrA6Jtf/7of3n/fvRcBJA4/4sizv/KNb77u69/+zhvnzpt3GEAYhqXvfftbH7vy8svuB/qBMaACxIAC7IsBqAXEQAkYBfa87U1v/P59997zV4DE8SeceMpRRx9zPEAcx9U//eH3X/rrhRfcCfQDo0AZiAEFeDwGYBKgCSAEJoAhYPfb3/ym79137z1/BSiWSlTDCFW1f7vowm/9+AffvwboB0aBMhADCvBEDEAtQBNACEwAQ8Dut7/5Td994L77Lsxls6QCX6+75uoffvNrX/0n0AeMACUgAhTgXzEAewM0AYTABDAE7Hrrm97wtbVrVv9m1WOP/uwTH/3Ir4FeYBgoARGgAE+GAdgXQBNACEwAg8DOV7/8ZZ953ate+WVgNzAMlIAQUIAnywA8HkATQAgUgBFgMAGMAkUgBBTgqTAATwTQBBABZaCYAMpABFiAp8oA/CuATgJsAtAEwNNhAPYHA7A/GID9wQDsD/8HrwstSoZ2LMQAAAAASUVORK5CYII=",
   quit:"data:image/png;base64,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",trade:"data:image/png;base64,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"};
-let ASSETS={bg:[],audio:[]};   /* 真实素材清单，开局从 /api/assets 拉；原型时代内嵌 base64 的做法已废弃 */
+let ASSETS={bg:[],audio:[],choices:[]};   /* 真实素材清单，开局从 /api/assets 拉；原型时代内嵌 base64 的做法已废弃 */
+let findQ="";                  /* 流程图搜索框里的词：refresh() 会整页重画，留着才不会每点一下就清空 */
+let EXTN={};                   /* 跨剧本跳转的目标：商人 id → 那份剧本的节点名集合；undefined = 在读、null = 没有这份剧本 */
 const mediaUrl=(n,sub)=>"/media?path="+encodeURIComponent((sub||"backgrounds")+"/"+n)+"&t="+encodeURIComponent(TOK);
 /* 起手模板**跟着界面语言走**。以前这段是写死的中文，界面切成英文之后
    预览里还是"新商人/一个选项"，看着像半成品。 */
@@ -1062,7 +1088,8 @@ g_roots_b:`<p>这是新手<b>最容易卡住</b>的一件事——"我的任务�
   半死不活的状态。</p>`,
 g_back:"存错了怎么办：还原备份",
 g_back_b:`<p>侧栏第六格「还原备份」。<b>你不需要自己做备份</b>——编辑器每次保存或删除文件之前，
-都会先把旧的那份复制成同名的 <code>.bak</code>。这一页就是把它们摆出来，一键换回去。</p>
+都会先把旧的那份留一份备份，统一放在编辑器旁边的 <code>visitapi-editor-backups</code> 文件夹里（按原文件的位置分层），
+模组文件夹里不会多出 <code>.bak</code>。这一页就是把它们摆出来，一键换回去。</p>
 <p>四张卡分别对应<b>服装 / 对话 / 任务 / 货架</b>，每张卡列出该类下所有有备份的文件。</p>
 <p class="hpwarn">「还原」是<b>对调</b>，不是覆盖。</p>
 <p>点一下还原，备份和现役文件<b>互换位置</b>——所以<b>点错了再点一次就换回来了</b>，不会有"完了，
@@ -1070,7 +1097,7 @@ g_back_b:`<p>侧栏第六格「还原备份」。<b>你不需要自己做备份<
 <p>标<b>橙色</b>的那几行意思是"现役文件已经被删掉了"，这时候还原＝<b>把它复活</b>
   （备份随之用掉，不再是对调）。</p>
 <p class="hpwarn">只留最近一代。</p>
-<p><code>.bak</code> 每存一次就被新的盖掉，<b>只有上一版</b>，没有第二版第三版。
+<p>备份每存一次就被新的盖掉，<b>只有上一版</b>，没有第二版第三版。
   要留长期版本，还是得靠你自己复制一份，或者用 Git 之类的东西。</p>`,
 g_shop:"改商人卖什么、卖多少钱",
 g_shop_b:`<p>侧栏第五格「商人售卖」。一行一件商品：名字、价格、几级能买、每次刷新限购几个。
@@ -1216,7 +1243,8 @@ start: hello
     双击「打开」就能选。</p>
     <p>编辑器左边是<b>预览</b>——你写的字在游戏对话框里长什么样，当场就能看见；右边是<b>流程图</b>，
     整段故事有几条岔路一眼看完。</p>
-    <p>保存时<b>只有你改过的那几行会变</b>，注释、空行、你排的版都原样留着。每次覆盖前还会留一份 .bak。</p>
+    <p>保存时<b>只有你改过的那几行会变</b>，注释、空行、你排的版都原样留着。每次覆盖前还会留一份备份（「还原备份」里一键换回）。
+    任务库要是也改过，同一个「保存」连它一起存（先存对话，再存任务）。</p>
     <p><b>多语言</b>：一份文件里可以带几种语言。任何一句显示文字（旁白、台词、选项、触发点的提示语、trader 的名字）
       的<b>下一行</b>写 <code>en: 译文</code>（缩进随意，只放文字），游戏语言是英文就显示这一行，没写的句子显示原文；
       别的语言换代码就行（<code>ru:</code> 俄文、<code>ge:</code> 德文……，只认游戏自己那 17 种）。
@@ -1312,7 +1340,7 @@ when: level&gt;=4 -&gt; root_high
     <p>一条触发点包含：</p>
     <table class="hptab"><tbody>
       <tr><td><b>类型</b></td><td><code>hideout</code> 藏身处 / <code>raid</code> 战局</td></tr>
-      <tr><td><b>地点</b></td><td>藏身处填区域名（<code>IntelligenceCenter</code> / <code>Security</code> / <code>Gym</code>…）——这一格插件只当备注，真正判定靠坐标；战局填<b>游戏内部的地图 id</b>（<code>bigmap</code> 海关 / <code>RezervBase</code> 储备站 / <code>laboratory</code> 实验室…，按「互相包含」不分大小写匹配），<code>*</code> 表示任何地图。写成 Customs / Reserve 这类显示名，触发点根本不会生成</td></tr>
+      <tr><td><b>地点</b></td><td>藏身处填区域名（<code>IntelligenceCenter</code> / <code>Security</code> / <code>RestSpace</code> / <code>Gym</code>…）——玩家走进这块区域、原生菜单弹出来时，选项直接并进去，坐标不看（填 0 就行，只在聊天「回复」把人传过去时用）；地点不是区域名或带 <code>free</code> 时才按坐标判；战局填<b>游戏内部的地图 id</b>（<code>bigmap</code> 海关 / <code>RezervBase</code> 储备站 / <code>laboratory</code> 实验室…，按「互相包含」不分大小写匹配），<code>*</code> 表示任何地图。写成 Customs / Reserve 这类显示名，触发点根本不会生成</td></tr>
       <tr><td><b>坐标</b></td><td>游戏里的世界坐标 <code>(x, y, z)</code>（藏身处也是世界坐标，不是相对区域的偏移）</td></tr>
       <tr><td><b>打开哪个节点</b></td><td>不填就用 <code>start:</code> 那个入口</td></tr>
       <tr><td><b>多近才出现</b></td><td>距离，米。默认 3</td></tr>
@@ -1320,7 +1348,7 @@ when: level&gt;=4 -&gt; root_high
       <tr><td><b>任务门控</b></td><td>只在某个任务处于某状态时才出现，写成 <code>任务id=状态</code></td></tr>
       <tr><td><b>走到就直接触发</b></td><td><code>auto</code>。人走到就当场生效，不用按键：写了接 / 完成 / 作废就只做那件事、不弹对话；<b>没写</b>那三样的话会直接打开对话。<code>enter N</code>（进图 N 秒）型的也算 auto</td></tr>
       <tr><td><b>只触发一次</b></td><td><code>once</code>。触发成功一次就永远不再来（按存档记住，记的是<b>这一行的原文</b>——改动这一行的任何一个字，已触发过的玩家会再触发一次）。不写它的话每局重进都会再触发</td></tr>
-      <tr><td><b>顺带接下哪个任务</b></td><td><code>accept</code>。走过去就把这个任务接了。任务 id 从任务库里挑，不用手打</td></tr>
+      <tr><td><b>顺带接下哪个任务</b></td><td><code>accept</code>。走过去就把这个任务接了。任务 id 从任务库里挑，不用手打；库里还没有的，挑任务时点「＋ 新建任务」，在右边滑出的面板里写（点选项上的任务标签也能直接改）</td></tr>
       <tr><td><b>顺带完成哪个任务</b></td><td><code>finish</code>。走过去就把<b>整条任务</b>判成完成——目标没做完也直接完成，不是给某条目标打勾。想要「走到某处打勾一条目标」，用任务的到达目标 + 区域（见任务编辑）</td></tr>
       <tr><td><b>顺带判失败哪个任务</b></td><td><code>fail</code>。走过去就把这个任务判失败。剧情里"你没赶上"那种转折靠它</td></tr>
       <tr><td><b>提示语</b></td><td>玩家看到的那行字，不填就是「对话」</td></tr>
@@ -1346,6 +1374,7 @@ trigger: raid Sandbox (95.4, 22.84, -3.98) auto accept 65f0e1c2… if 65f0e1c2�
       <tr><td><code>@tasks</code></td><td>关掉对话，切到<b>任务</b>页</td></tr>
       <tr><td><code>@visit</code></td><td>跳到这个商人<b>原版自带</b>的那段对话。要玩家装了带 1.1 商人对话的房间包才有；没装、或者是模组商人，点了就是直接关掉对话</td></tr>
       <tr><td><code>@start</code></td><td>回到本次对话的入口，重新来一遍</td></tr>
+      <tr><td><code>商人id:节点</code></td><td>切到<b>另一个商人剧本</b>的那个节点，对话不关、名字和头像跟着换——做「通话被人劫持」这类场面用。那家剧本里的 <code>confirm:</code>、<code>accept:</code> 照常生效；那家没有剧本或没这个节点，游戏里直接关掉对话（编辑器只查格式，不查别家文件）</td></tr>
     </tbody></table>
     <p>⚠️ 跳到一个不存在的名字，游戏里的表现是<b>直接关掉对话</b>。编辑器会在流程图上把这种断头路标出来。</p>
     <p>这些固定去处<b>只能写在选项上</b>。节点末尾那条「自动跳转」（<code>-&gt; 节点</code>）只认真节点，写成 <code>-&gt; @trade</code> 游戏当没写、照常显示选项；编辑器的菜单里不给选，手写进去会在页头点名。</p>`,
@@ -1355,7 +1384,8 @@ trigger: raid Sandbox (95.4, 22.84, -3.98) auto accept 65f0e1c2… if 65f0e1c2�
     <table class="hptab"><tbody>
       <tr><td><code>accept:</code></td><td>点了就<b>接下</b>这个任务。要一次接好几个，id 之间用空格隔开：<code>accept: 任务A 任务B</code></td></tr>
       <tr><td><code>complete:</code></td><td>点了就<b>交掉</b>这个任务，同样可以空格隔开写多个</td></tr>
-      <tr><td><code>handover:</code></td><td>上交物品（后面可以跟一句提示，比如「建筑材料」）</td></tr>
+      <tr><td><code>handover:</code></td><td>上交物品（只写任务；交哪些东西由任务目标决定）</td></tr>
+      <tr><td><code>confirm:</code></td><td>点这条选项先弹 1.1 的「关键抉择」窗（上交箱子那个）。<code>confirm: 键名</code>——键名既是问话的文案键（写进内容包的 locales），也是两张 700×410 图的名字：<code>choices\\键名_yes.png</code>（左，「是」那边）、<code>键名_no.png</code>（右）。点「是」才执行这条选项；「否」默认退回选项页，写成 <code>confirm: 键名 -&gt; 节点</code> 就跳到那个节点</td></tr>
       <tr><td><code>setstatus:</code></td><td>把某个任务推到某个状态。插件 1.3.4 起，在大厅里（藏身处、商人界面、访问）推到「进行中」＝真的接下、「已完成」＝真的交掉（会发奖励）、「失败」＝真的判失败，都会告诉服务端；别的状态、以及在战局里，只改本地（战局里的随撤离一起结算）</td></tr>
       <tr><td><code>ifitems</code></td><td>背包里有这条任务要交的东西时，这个选项才出现（有一件就算）。<b>要和 <code>handover:</code> 搭配</b>（或者写成 <code>ifitems: 任务id</code> 点名任务）——单写一个 ifitems 什么都不做</td></tr>
       <tr><td><code>standing:</code></td><td>加减好感，<code>+0.05</code> 这样写；<code>standing: 商人id=+0.05</code> 可以改别人的好感，那个 id 必须是 24 位商人 id，写错了游戏里悄悄不动</td></tr>
@@ -1449,8 +1479,8 @@ trigger: raid Sandbox (95.4, 22.84, -3.98) auto accept 65f0e1c2… if 65f0e1c2�
     <p>保存前会跑一遍校验：没目标、完成邮件是空的、前置任务不存在、id 重复、商人找不到……
       只提示，不拦着你存。</p>
     <p>保存用<b>指纹</b>防冲突：文件在编辑器外面被改过（手改、装模组、开了两个窗口），
-      它会先问一句，不会默默盖掉别人的改动。每次覆盖前照样留 .bak。</p>`,
-  hdr_nodes:"节点",hdr_trigs:"触发器",sec_viewport:"视口 / VIEWPORT",sec_graph:"流程 / FLOW",
+      它会先问一句，不会默默盖掉别人的改动。每次覆盖前照样留一份备份。</p>`,
+  hdr_nodes:"节点",sec_viewport:"视口 / VIEWPORT",sec_graph:"流程 / FLOW",
   tip_bars:"每一竖线是一个节点：橙=入口，青=触发器入口",tip_fold:"收起视口，让流程图占满",tip_rail:"章节索引：点刻度跳到那条故事线",
   btn_src:"查看 .dlg",btn_save:"保存 .dlg",btn_open:"打开",
   tip_open:"从工作区里挑一个 .dlg 打开",m_open:"打开 .dlg",up_dir:"上一级",no_dlg:"这个目录下没有剧本文件",demo_tag:"示例",demo_save:"这是示例文件，游戏不会读取 .demo。改为另存到 {0} 吗？",
@@ -1482,17 +1512,17 @@ trigger: raid Sandbox (95.4, 22.84, -3.98) auto accept 65f0e1c2… if 65f0e1c2�
   m_tab_d:"控制商人界面上「访问」按钮什么时候出现。",m_tab_x:"文件头的 tab: 行。不限制＝商人界面上一直有「访问」按钮；看任务＝那个任务处于选中的状态时才出现。别选「未解锁」：没解锁的任务不在玩家的任务簿里，那个条件永远不满足。",
   cp_title:"这份剧本有 {0} 处旧版写法",
   cp_n:"{0} 处",
-  cp_note:"4.1 是从零重做的，下面这几处**语法没变、意思变了或者读不出来**——文件照样能打开、不报错，进游戏才发现不对。",
+  cp_note:"4.1 是从零重做的，下面这几处<b>语法没变、意思变了或者读不出来</b>——文件照样能打开、不报错，进游戏才发现不对。",
   cp_trader_order:"trader: 的名字写在 id 前面了",
   cp_trader_order_fix:"4.1 要求 id 在前：trader: <商人id> \"名字\"。照现在这样，引号里那串会被当成商人 id。",
   cp_tab_always:"tab: 后面不是 if …",
   cp_tab_always_fix:"4.0.13 支持 tab: always，4.1 不认了（会被静默忽略）。想一直显示就把这一行删掉；想按任务控制就写 tab: if <任务id>=<状态>。",
   cp_hideout_offset:"藏身处触发器的坐标：老版是相对区域的偏移",
-  cp_hideout_offset_fix:"4.1 这三个数是**世界坐标**。数字一样但位置完全不同，得在游戏里重新量一次（站到位置上按 F11，日志里就有）。",
+  cp_hideout_offset_fix:"4.1 这三个数是<b>世界坐标</b>。数字一样但位置完全不同，得在游戏里重新量一次（站到位置上按 F11，日志里就有）。",
   cp_trig_offset:"触发器里用了 offset 参数",
   cp_trig_offset_fix:"4.1 没有这个参数了，把它删掉，坐标直接写世界坐标。",
   cp_npc_multiline:"一个节点里写了不止一行商人台词",
-  cp_npc_multiline_fix:"4.0.13 会把它们拼成一段，4.1 **只留最后一行**，前面的存一次就没了。拆成几个节点，或者把它们并成一行。",
+  cp_npc_multiline_fix:"4.0.13 会把它们拼成一段，4.1 <b>只留最后一行</b>，前面的存一次就没了。拆成几个节点，或者把它们并成一行。",
   cp_pipe_space:"竖线两边没有空格",
   cp_pipe_space_fix:"4.1 按「 | 」（前后各一个空格）分段。写成 a|b 会被当成一整段文字。",
   cp_arrow_space:"箭头两边没有空格",
@@ -1518,7 +1548,7 @@ trigger: raid Sandbox (95.4, 22.84, -3.98) auto accept 65f0e1c2… if 65f0e1c2�
   lang_default:"默认",lang_add:"＋语言",lang_stat:"已翻 {0} / {1} 句",
   lang_add_d:"加一种语言页签；没写译文的句子显示原文。",lang_add_x:"给这份剧本加一种语言：切到那一页写译文，空着的句子游戏里显示原文。文件里是紧跟原行的「en: 译文」一行；游戏按自己的语言取。",
   m_tr_d2:"接/完成/作废可以同时写，写了就不弹对话；三个都不写才会打开上面选的节点。",
-  m_tr_d:"raid 填地图 id，hideout 填区域名；坐标游戏里按 F11 取。",m_tr_x:"hideout＝藏身处，地点填区域名（IntelligenceCenter / Security / Gym…，插件只当备注、按坐标判定）；raid＝战局，地点填游戏内部的地图 id（bigmap / RezervBase / laboratory…，写 Customs 这类显示名触发点不会生成），* 表示任何地图。坐标是游戏里的世界坐标（站到位置上按 F11，日志里就有），改过的那一行才会被重写，别的原样不动。",
+  m_tr_d:"raid 填地图 id，hideout 填区域名；坐标游戏里按 F11 取。",m_tr_x:"hideout＝藏身处，地点填区域名（IntelligenceCenter / Security / RestSpace / Gym…）：走进这块区域时选项直接并进它的原生菜单，坐标不看（填 0，只给聊天「回复」传送用）；地点不是区域名或带 free 才按坐标判；raid＝战局，地点填游戏内部的地图 id（bigmap / RezervBase / laboratory…，写 Customs 这类显示名触发点不会生成），* 表示任何地图。坐标是游戏里的世界坐标（站到位置上按 F11，日志里就有），改过的那一行才会被重写，别的原样不动。",
   m_head_d:"文件头的 scene: / actor: 行，留空就不写。",m_head_x:"写进文件头的 scene: / actor:。留空就不写这一行。能填什么取决于游戏里有哪些原生房间与角色，还在摸底，所以这里不给下拉。",
   md_title:"VISITAPI EDITOR",md_ok:"确定",md_cancel:"取消",
   set_tour_d:"第一次进对话页和任务页时会自动带你走一遍，只带一次。想再看就点这里。",
@@ -1554,7 +1584,7 @@ trigger: raid Sandbox (95.4, 22.84, -3.98) auto accept 65f0e1c2… if 65f0e1c2�
 
   /* ── 还原备份 ── */
   tr_k_what:"还原是「对调」，不是覆盖",
-  tr_k_what_d:"保存前自动留 .bak；还原＝和现役对调。",
+  tr_k_what_d:"保存前自动留一份备份；还原＝和现役对调。",
   tr_k_secs:"四块：服装 / 对话 / 任务 / 货架",
   tr_k_secs_d:"四张卡对应四个模块的备份。",
   tr_k_do:"点一下就换回上一版",
@@ -1592,10 +1622,11 @@ trigger: raid Sandbox (95.4, 22.84, -3.98) auto accept 65f0e1c2… if 65f0e1c2�
   new_trader:"新商人",new_npc:"在这里写商人说的第一句话。",new_opt2:"一个选项",
   no_file:"（未打开文件）",unsaved:"有未保存改动",saved_ok:"已保存",
   save_nofile:"还没打开文件，先点「打开」",save_fail:"保存失败：",confirm_discard:"当前改动还没保存，确定丢弃吗？",
+  dlg_q_fail:"对话已保存；任务库这次没存上 —— ",
 tip_save:"导出为 .dlg 文件（Ctrl+S）",
   bg_set:"点这里设置背景",bg_missing:"（素材未找到）",
   tip_split:"拖动改变节点图高度",
-  g_add:"＋ 新节点",g_del:"删除节点",g_fit:"框选全部",g_peek:"切换台词预览",
+  g_add:"＋ 新节点",g_fit:"框选全部",g_peek:"切换台词预览",
   tip_del:"删除当前节点，并清掉指向它的跳转",tip_rename:"双击改名",
   g_hint:"拖节点移动 · 拖空白平移 · 滚轮缩放 · 双击标题改名",
   ph_narr:"这一拍的旁白…",ph_npc:"商人说的话…",ph_opt:"选项文字…",
@@ -1614,10 +1645,17 @@ tip_save:"导出为 .dlg 文件（Ctrl+S）",
   m_standing:"好感增减",m_st_none:"不变",m_st_val:"自定义（回车生效）",
   m_cond_add:"＋ 再加一条条件",m_cond_del:"去掉这一条",
   m_cond_two:"一个选项最多一条「满足…时」加一条「不满足…时」——格式就这么大。第二条的种类自动取第一条的反面。",
-  m_hlabel:"备注（只写在文件里，游戏不显示）",m_hlabel_ph:"建筑材料",
-  m_hlabel_d:"只是文件里的备注，游戏里不显示。",m_hlabel_x:"写在 handover: 后面的一句备注，只留在文件里，游戏里不显示（玩家看到的只有选项文字），也不影响真正要交哪些物品——那个由任务的目标决定，每点一次只交第一条还没完成的物品目标。回车生效。",
   m_items:"有东西可交才显示",m_items_chip:"有东西可交",
   m_items_d:"玩家身上有可上交物品时才显示这个选项。",m_items_x:"背包里凑得出这条任务要上交的东西时，这个选项才出现（有一件就算）。用的任务是同一选项 handover: 的那条。",
+  m_confirm:"关键抉择窗",m_confirm_chip:"抉择",m_confirm_key:"键名（问话的文案键，也是图片名）",m_confirm_no:"点「否」跳到哪个节点",m_confirm_no_ph:"留空＝退回选项",
+  m_confirm_d:"点这条选项先弹 1.1 的「关键抉择」窗（上交箱子那个）：「是」才执行这条选项，「否」退回选项或跳到指定节点。问话写在内容包 locales 的这个键下，两张图放 choices\\键名_yes.png / _no.png。",
+  m_confirm_q_ch:"问话（中文）",m_confirm_q_en:"问话（英文）",m_confirm_q_ph:"回车保存到任务库",
+  m_confirm_q_nolib:"问话存在任务库的文案里，正在读任务库……（从没指过任务库的话，先去任务页指一次再回来）",
+  m_cf_yes:"左 · 是",m_cf_no:"右 · 否",m_cf_pick:"挑一对图…",m_cf_none:"choices 文件夹里还没有成对的「键名_yes.png / 键名_no.png」",
+  g_find_ph:"找节点 / 台词…",g_find_tip:"节点名、台词、旁白、选项连译文都搜；回车跳到下一个命中",g_find_none:"没找到",
+  ext_nofile:"那位商人没有剧本",ext_nonode:"那份剧本里没有这个节点",ext_open:"打开那份剧本",
+  m_jump_ext:"跳到别的剧本",m_jump_ext_ph:"商人id:节点，回车",
+  m_jump_ext_d:"写成「24 位商人 id:节点名」：点下去对话不关，直接切到那家剧本的那个节点，名字和头像跟着换（做通话被劫持这类场面）。只查格式，不查那家文件。",
   m_setst:"改状态（不接也不交，直接把任务推到某个状态）",m_setst_on:"＋ 设一个",m_setst_off:"不改状态",
   m_setst_d:"直接改任务状态，和接取/交付互不影响。",m_setst_x:"和接取/交付是两回事，可以和它们挂在同一个选项上。常用来做剧情里的隐性推进。",
   m_var:"分支记号",m_var_set:"记一笔（名字=整数，回车生效）",m_var_if:"只在记号等于…时显示（回车生效）",
@@ -1655,7 +1693,7 @@ tip_save:"导出为 .dlg 文件（Ctrl+S）",
   ab_what_b:"给不写代码的人用的 SPT 编辑器",
   ab_what_d:"直接改你硬盘上的文件，边写边看游戏里的样子。",ab_what_x:"写商人对话、做任务，一边写一边看它在游戏里长什么样。改的就是你硬盘上的文件本身——没有工程文件，也没有「导出」这一步，存了就是改好了。",
   ab_mod:"MODULES",
-  ab_ready:"可用",ab_todo:"未实现",ab_here:"你在这",
+  ab_ready:"可用",ab_here:"你在这",
   ab_go:"进入",
   ab_d_about:"就是这一页。",
   ab_d_cloth:"换 BOT 身上的头、身体、腿、手和语音。从游戏自带的和这个模组自己做的里面挑。",
@@ -1663,7 +1701,7 @@ ab_d_assort:"改商人卖什么、卖多少钱、几级能买。容器类商品�
   ab_d_dlg:"编 .dlg 剧本：台词、分支、背景图/视频、语音、BGM，右边实时预览加整张流程图。要装 VisitAPI 插件，游戏里才读得到。",
   ab_d_chapter:"编剧情章节：照 1.1 剧情页的样子摆出一章——图标横幅、子任务顺序、主要/可选目标、日记、相关物品，就地能改。要装 VisitAPI 1.2+。",
   ab_d_quest:"编 SPT 任务：目标、奖励、四封邮件、失败分支、任务链，还能把任务挂到对话的某个选项上。不需要 VisitAPI。",
-  ab_d_back:"从自动留下的 .bak 里挑一份还原回去。还原＝和现役文件对调，点错了再点一次就换回来。",
+  ab_d_back:"从自动留下的备份里挑一份还原回去。还原＝和现役文件对调，点错了再点一次就换回来。",
   ab_d_help:"对话和任务怎么写，一张卡讲一件事，都配了例子。",
   ab_env:"ENVIRONMENT",
   ab_e_ws:"工作区（剧本）",ab_e_ws_d:".dlg、背景图、音频都从这里读",
@@ -1691,8 +1729,8 @@ ab_d_assort:"改商人卖什么、卖多少钱、几级能买。容器类商品�
   ab_n1_d:"任务必须放在一个会读它的模组下面（比如 VisitAPI 服务端的 <code>packs\\\\</code>）。",ab_n1_x:"SPT 不会自己去扫任意目录。它的 <code>CustomQuestService</code> 是给模组在内存里调的接口，<b>它不读任何文件</b>——真正读文件的是每个模组自己的加载器。所以任务必须存在一个会去读它的模组下面：装了 VisitAPI 服务端，它就读自己旁边的 <code>db\\quests</code>。",
   ab_n2:"对话要插件，任务不要",
   ab_n2_d:"任务是标准 SPT 文件；<code>.dlg</code> 剧本要装 VisitAPI。",ab_n2_x:"任务这边写出来的是标准 SPT 任务文件，没装 VisitAPI 照样能做、也能给别的模组用。<code>.dlg</code> 是 VisitAPI 的格式，得装插件游戏里才认。",
-  ab_n3:"覆盖之前都会先留一份 .bak",
-  ab_n3_d:"存错了？把 <code>.bak</code> 后缀去掉就还原。",ab_n3_x:"剧本、任务、文案三种文件都一样。存错了不用慌，把那份 <code>.bak</code> 的后缀去掉就回来了。",
+  ab_n3:"覆盖之前都会先留一份备份",
+  ab_n3_d:"存错了？去「还原备份」一键换回来。",ab_n3_x:"剧本、任务、文案三种文件都一样。备份统一放在编辑器旁边的 <code>visitapi-editor-backups</code> 文件夹，模组文件夹里不留 <code>.bak</code>。存错了不用慌，去「还原备份」点一下就换回来。",
   ab_n4:"素材放哪",
   ab_n4_d:"背景放 <code>backgrounds\\\\</code>、音频放 <code>audio\\\\</code>，编辑器和游戏通用。",ab_n4_x:"背景图放 <code>&lt;工作区&gt;\\backgrounds</code>，音频放 <code>&lt;工作区&gt;\\audio</code>。在这里选得到的，游戏里就一定读得到——两边认的是同一个目录。",
   set_title:"设置",set_lede:"PREFERENCES · STORED LOCALLY",
@@ -2010,6 +2048,10 @@ qe_as_over_capacity:"{0} 里装了 {1} 个，超过容量 {2}",
   q_sw_isKey:"钥匙任务",q_sw_isKey_d:"客户端用来标记这是解锁类任务",
   q_sw_canShowNotificationsInGame:"战局内弹提示",q_sw_canShowNotificationsInGame_d:"目标完成时弹原生提示；剧情子任务别关。",q_sw_canShowNotificationsInGame_x:"目标完成时在战局里弹一条原生提示。章节和子任务不用管它：剧情家族的原生横幅插件一律拦下、换成自己的。1.1 剧情子任务（开了「剧情任务」）关掉它反而会连插件的「目标达成」横幅也一起没了",
   q_sec_vx:"VisitAPI 扩展",q_vx_note:"只有装了 VisitAPI 的玩家才生效；没装的话这些项被忽略，任务照原版规则跑",
+  q_card_stock:"普通 SPT 任务",q_card_stock_e:"归属、原版开关、备注——不装 VisitAPI 也认",q_card_story:"剧情 / VisitAPI 任务",q_card_story_e:"1.1 剧情标记和插件的接交、章节、日记",
+  q_vx_g_flags:"剧情标记（1.1 字段）",q_vx_g_start:"怎么接",q_vx_g_finish:"怎么交",q_vx_g_after:"完成之后",q_vx_g_chapter:"章节",
+  q_vx_target:"解锁哪位商人",q_vx_target_d:"不选就是发布这条任务的商人自己。",q_m_vxtrader:"任务成功时解锁哪位商人",
+  q_sec_lock:"完成后锁住商人",q_lock_note:"这条任务成功时把下面这些商人锁回去——「完成后解锁商人」的反向（插件 1.3.7）。没填 = 不锁",q_m_lock:"任务成功时锁住哪位商人",
   q_vx_anyOf:"目标二选一",q_vx_anyOf_d:"任一目标达成即可交任务。",q_vx_anyOf_x:"多个目标里任一达成就可以交任务（原版要求全部达成）。只想让其中几条二选一、其余照旧必须完成：去目标行 ⋮ 里「加入二选一组」",
   q_grp_n:"二选一组 {0} 条",q_a_grp_in:"加入二选一组",q_a_grp_out:"移出二选一组",q_tag_grp:"二选一",q_vis_after_grp:"「二选一组」任一完成后显示",
   q_grp_d:"和组里其它目标任一达成即可，组外的目标照旧全部要做；显示条件指向组内任一条的，组达成就算门开。需要插件 09-10 之后的版本",
@@ -2049,7 +2091,7 @@ qe_as_over_capacity:"{0} 里装了 {1} 个，超过容量 {2}",
   q_saved_restart:"已保存 · 记得重启 SPT 服务端",
   q_saved_restart_d:"改完要重启服务端才生效。",q_saved_restart_x:"SPT 只在启动时读一次 db/quests。改完任务不重启服务端，游戏里拿到的还是旧数据（开关、前置全是旧的）。另外：已经接下的任务不会因为改 json 就退回去，要清任务或换个存档测。",
   qe_sub_prereq_is_chapter:"死锁：这条子任务把「所在的章节」当成了前置——章节要等所有子任务完成才算完成，子任务又要等章节完成才接得到，两边互相等，永远开不了。删掉这条前置；如果是 startAfter 指着章节，把它改指向同章的兄弟子任务。",
-  qe_sub_no_entry:"这条是章节子任务，但既没开「自动接」、也没写「接在某条子任务之后」、.dlg 里还没有 accept: 它的选项——玩家接不到它。",
+  qe_sub_no_entry:"这条是章节子任务，但既没开「自动接」、也没写「接在某条子任务之后」或「拿到物品就开始」、.dlg 里还没有 accept: 它的选项——玩家接不到它。",
   qe_sub_no_exit:"这条是章节子任务，但既没开「自动交」、.dlg 里也没有 complete: 它的选项——达成了也交不掉。",
   qe_sub_prereq_is_sub:"这条子任务把同一章里的另一条子任务 {0} 写成了原生前置。战局内不生效——被锁住的任务根本不在玩家的任务书里，打图打到一半解不开。改用「什么时候接 → 某条子任务完成后自动接」，并把这条原生前置删掉。",
   qe_startafter_with_prereq:"这条任务写了 startAfter，却还留着指向 {0} 的原生前置。原生前置没满足时服务端根本不会把这条任务发给客户端，startAfter 一点机会都没有。把原生前置清空。",
@@ -2061,6 +2103,8 @@ qe_as_over_capacity:"{0} 里装了 {1} 个，超过容量 {2}",
   qe_cond_autostart_bucket:"conditions 里有一个 AutoStart 桶（1.1 的新状态），SPT 4.1 的客户端读到它整份任务表拒收、登录无限转圈。把这个桶整个删掉。",
   qe_bad_unlock_trader:"「完成后开放访问」里的商人 id「{0}」不是 24 位十六进制。",
   qe_unlock_unknown_trader:"「完成后开放访问」指向的商人 {0}… 在这台机器上没找到（自制商人的模组没装？）。游戏里找不到就等于没解锁。",
+  qe_bad_lock_trader:"「完成后锁住商人」里的商人 id「{0}」不是 24 位十六进制，插件会悄悄跳过它。",
+  qe_lock_unknown_trader:"「完成后锁住商人」指向的商人 {0}… 在这台机器上没找到（自制商人的模组没装？）。游戏里找不到就等于没锁。",
   qe_bad_order:"visitapi.order 不是数字，插件会当没标处理（排到最后）。",
   qe_bad_area:"条件 {0}… 的藏身处设备号 {1} 这台机器的 SPT 不认识，游戏里这条永远完不成。",
   qe_bad_transit_map:"目标 {0}… 的转移目的地「{1}」在这台机器上没找到这张图（要填地图短 id，如 bigmap / TarkovStreets，或 any）。",
@@ -2170,16 +2214,16 @@ qe_as_over_capacity:"{0} 里装了 {1} 个，超过容量 {2}",
 
   /* ══ 还原备份页 ══ 还原＝对调（可反悔），复活＝把删除前留的那份搬回来 */
   bk_lede:"还原到上一次保存之前",
-  bk_intro:"每次保存或删除前，编辑器都会把旧版留成同名 .bak（只留最近一代）。还原＝把备份和现役文件对调——点错了再点一次就换回去。标橙的那些现役文件已被删除，还原＝复活它（备份随之用掉）。",
+  bk_intro:"每次保存或删除前，编辑器都会把旧版留一份备份（只留最近一代，放在编辑器旁边的 visitapi-editor-backups 文件夹，模组文件夹里不留 .bak）。还原＝把备份和现役文件对调——点错了再点一次就换回去。标橙的那些现役文件已被删除，还原＝复活它（备份随之用掉）。剧本一栏只列工作区顶层的 .dlg，子目录里的要自己去备份文件夹里找。",
   bk_none:"没有备份",bk_nodir:"目录未设置，这一块还没启用",
   bk_do:"还原",bk_s_swap:"还原＝换回上一版",bk_s_gone:"现役已删，还原＝复活",
   bk_ask:"把「{0}」和它的备份对调？再点一次可以换回来。",
   bk_ask_gone:"复活「{0}」？它的备份会被用掉。",
   bk_done:"已还原：{0}",bk_fail:"还原失败：{0}",
   bk_swap_left:"没动：目录里有上次还原中途失败留下的 {0}——那是当时的现役文件本体。先决定它是留是删（改名或删掉），再来还原",
-  bk_done_left:"已还原，但把备份换回去那一步没成：原来的现役文件留在 {0} 里，要的话手工改名回 .bak",
+  bk_done_left:"已还原，但把原来的现役文件存成备份那一步没成：它还留在现役文件旁边的 {0} 里，不要了可以删掉",
 
-  todo:"这一页还没做——先把「对话编辑」定下来，其余照抄同一套卡片和控件。"},
+  },
 en:{
   qm_more:"Details",
   q_compat_e:"Chat invites, variables and other low-frequency bits",q_sec_unlock_e:"Which traders become visitable after this quest",
@@ -2237,8 +2281,9 @@ these three things genuinely don't live together:</p>
   — you never end up half-switched.</p>`,
 g_back:"Saved something wrong? Restore a backup",
 g_back_b:`<p>Sixth item in the sidebar, "Restore backups". <b>You don't have to make backups yourself</b> —
-before every save or delete, the editor copies the old file to a same-name <code>.bak</code>. This page
-lists them and swaps them back in one click.</p>
+before every save or delete, the editor keeps a backup of the old file in the <code>visitapi-editor-backups</code>
+folder next to the editor (laid out like the original paths), so your mod folders don't fill up with
+<code>.bak</code> files. This page lists them and swaps them back in one click.</p>
 <p>Four cards: <b>bot looks / dialogue / quests / assort</b>, each listing every file of that kind that has
 a backup.</p>
 <p class="hpwarn">Restore is a <b>swap</b>, not an overwrite.</p>
@@ -2248,7 +2293,7 @@ a backup.</p>
 <p><b>Orange</b> rows mean the live file has been deleted; there, restoring <b>revives</b> it (and uses the
   backup up, rather than swapping).</p>
 <p class="hpwarn">Only the previous version is kept.</p>
-<p>Each save overwrites the <code>.bak</code>, so there is <b>one</b> previous version, not a history.
+<p>Each save overwrites the backup, so there is <b>one</b> previous version, not a history.
 For long-term versions you still want your own copies, or something like Git.</p>`,
 g_shop:"Change what a trader sells and for how much",
 g_shop_b:`<p>Sidebar slot 5, "Trader Goods". One row per item: name, price, required loyalty level, and how many
@@ -2399,7 +2444,8 @@ So you're here. What do you want?
     <p>The left half is a <b>live preview</b> — what you type, in Tarkov's own dialogue box, as you type it.
     The right half is the <b>flow graph</b>: every branch of the story at a glance.</p>
     <p>Saving changes <b>only the lines you actually changed</b>. Your comments, blank lines and layout come
-    back exactly as you left them, and a .bak is written before every overwrite.</p>
+    back exactly as you left them, and a backup is kept before every overwrite (Restore backups swaps it back).
+    If the quest library has changes too, the same Save stores them as well (dialogue first, then quests).</p>
     <p><b>Several languages in one file</b>: under any displayed line (narration, the trader's line, an option,
       a trigger prompt, the trader name) add a line <code>en: translation</code> (indent as you like, text only).
       Players running the game in English see that line; untranslated lines fall back to the original.
@@ -2503,7 +2549,7 @@ when: level&gt;=4 -&gt; root_high
     <p>One trigger holds:</p>
     <table class="hptab"><tbody>
       <tr><td><b>Type</b></td><td><code>hideout</code> or <code>raid</code></td></tr>
-      <tr><td><b>Place</b></td><td>hideout: an area name (<code>IntelligenceCenter</code> / <code>Security</code> / <code>Gym</code>…) — the plugin treats it as a note and judges by the coordinates; raid: the game's <b>internal map id</b> (<code>bigmap</code> Customs / <code>RezervBase</code> Reserve / <code>laboratory</code> Labs…, matched by "contains" either way, case-insensitive), <code>*</code> for any map. Display names like Customs or Reserve never spawn the trigger</td></tr>
+      <tr><td><b>Place</b></td><td>hideout: an area name (<code>IntelligenceCenter</code> / <code>Security</code> / <code>RestSpace</code> / <code>Gym</code>…) — when the player walks into that area and its native menu opens, the option is added to it; coordinates are ignored (put 0; they are only used when a chat "Reply" teleports the player there). Coordinates only count when the place is not an area name or the line is <code>free</code>; raid: the game's <b>internal map id</b> (<code>bigmap</code> Customs / <code>RezervBase</code> Reserve / <code>laboratory</code> Labs…, matched by "contains" either way, case-insensitive), <code>*</code> for any map. Display names like Customs or Reserve never spawn the trigger</td></tr>
       <tr><td><b>Position</b></td><td>world coordinates <code>(x, y, z)</code> (in the hideout too — not an offset inside the area)</td></tr>
       <tr><td><b>Which node</b></td><td>leave empty to use the <code>start:</code> entry</td></tr>
       <tr><td><b>How close</b></td><td>distance in metres. Default 3</td></tr>
@@ -2511,7 +2557,7 @@ when: level&gt;=4 -&gt; root_high
       <tr><td><b>Quest gate</b></td><td>only show while a quest is in a given status: <code>questId=status</code></td></tr>
       <tr><td><b>Fires on approach</b></td><td><code>auto</code>. It happens the moment the player walks up, no key press: with accept / finish / fail it only does that and opens no dialogue; <b>without</b> them it opens the dialogue straight away. <code>enter N</code> (N seconds into the raid) counts as auto too</td></tr>
       <tr><td><b>Only once</b></td><td><code>once</code>. After it fires once it never comes back (remembered per profile, keyed by <b>the raw text of this line</b> — change one character and players who already fired it fire it again). Without it the trigger fires again every raid</td></tr>
-      <tr><td><b>Also hand out a quest</b></td><td><code>accept</code>. Walking up takes the quest. Pick the id from your quest library, no typing</td></tr>
+      <tr><td><b>Also hand out a quest</b></td><td><code>accept</code>. Walking up takes the quest. Pick the id from your quest library, no typing; if it isn't there yet, click “+ New quest” in the picker and write it in the panel that slides out on the right (clicking a quest tag on an option opens it there too)</td></tr>
       <tr><td><b>Also complete a quest</b></td><td><code>finish</code>. Walking up marks the <b>whole quest</b> complete — even with objectives unfinished; it does not tick one objective. For "reach the spot, objective ticked" use a Visit-place objective with a zone (see the quest editor)</td></tr>
       <tr><td><b>Also fail a quest</b></td><td><code>fail</code>. Walking up marks it failed. For the "you were too late" beat</td></tr>
       <tr><td><b>Prompt</b></td><td>the line the player sees; defaults to "Talk"</td></tr>
@@ -2539,6 +2585,7 @@ trigger: raid Sandbox (95.4, 22.84, -3.98) auto accept 65f0e1c2… if 65f0e1c2�
       <tr><td><code>@tasks</code></td><td>close, and switch to <b>Tasks</b></td></tr>
       <tr><td><code>@visit</code></td><td>jump into this trader's <b>own stock</b> conversation. Needs the room pack that carries the 1.1 trader dialogues; without it, or for a mod trader, the option simply closes the conversation</td></tr>
       <tr><td><code>@start</code></td><td>back to the entry node and around again</td></tr>
+      <tr><td><code>traderId:node</code></td><td>switch to that node of <b>another trader's script</b> without closing: the name and portrait follow. Made for "the call gets hijacked" moments. <code>confirm:</code> / <code>accept:</code> over there work as usual; if that trader has no script or no such node, the game closes the conversation (the editor checks the spelling only, not the other file)</td></tr>
     </tbody></table>
     <p>⚠️ Jumping to a name that doesn't exist <b>closes the conversation</b> in game. The editor marks
       those dead ends on the flow graph.</p>
@@ -2549,7 +2596,8 @@ trigger: raid Sandbox (95.4, 22.84, -3.98) auto accept 65f0e1c2… if 65f0e1c2�
     <table class="hptab"><tbody>
       <tr><td><code>accept:</code></td><td><b>takes</b> the quest. Several at once: separate the ids with spaces — <code>accept: questA questB</code></td></tr>
       <tr><td><code>complete:</code></td><td><b>hands in</b> the quest; several ids with spaces work here too</td></tr>
-      <tr><td><code>handover:</code></td><td>hand over items (an optional label follows, e.g. "Building materials")</td></tr>
+      <tr><td><code>handover:</code></td><td>hand over items (just the quest; the quest's objectives decide which items)</td></tr>
+      <tr><td><code>confirm:</code></td><td>pops the 1.1 "important choice" window (the case hand-over one) before this option runs. <code>confirm: key</code> — the key is both the locale key of the question (put it in the content pack's locales) and the name of the two 700×410 pictures: <code>choices\\key_yes.png</code> (left, the "Yes" side) and <code>key_no.png</code> (right). "Yes" runs the option; "No" goes back to the options, or jumps to a node when written as <code>confirm: key -&gt; node</code></td></tr>
       <tr><td><code>setstatus:</code></td><td>push a quest into a status. Since plugin 1.3.4, in the lobby (hideout, trader screen, visits) Started = really accepted, Success = really handed in (rewards paid), Fail = really failed — all reported to the server; any other status, and anything in a raid, only changes the local copy (raid changes settle with the extraction)</td></tr>
       <tr><td><code>ifitems</code></td><td>only show this option while the player carries something the quest wants. <b>Pair it with <code>handover:</code></b> (or name the quest: <code>ifitems: questId</code>) — a bare ifitems on its own does nothing</td></tr>
       <tr><td><code>standing:</code></td><td>change standing, written like <code>+0.05</code>; <code>standing: traderId=+0.05</code> changes another trader's, and that id must be a 24-character trader id or the game silently skips it</td></tr>
@@ -2651,8 +2699,8 @@ trigger: raid Sandbox (95.4, 22.84, -3.98) auto accept 65f0e1c2… if 65f0e1c2�
     <p>Saving runs a validation pass: no objectives, empty completion mail, missing prerequisite, duplicate id,
       unknown trader… It tells you; it doesn't stop you.</p>
     <p>Saving is guarded by a <b>fingerprint</b>: if the files changed outside the editor (by hand, by a mod,
-      by a second window) it asks first instead of quietly overwriting someone's work. A .bak is written every time.</p>`,
-  hdr_nodes:"nodes",hdr_trigs:"triggers",sec_viewport:"VIEWPORT",sec_graph:"FLOW",
+      by a second window) it asks first instead of quietly overwriting someone's work. A backup is kept every time.</p>`,
+  hdr_nodes:"nodes",sec_viewport:"VIEWPORT",sec_graph:"FLOW",
   tip_bars:"One tick per node — orange = entry, teal = trigger entry",tip_fold:"Collapse the viewport, give the flow full width",tip_rail:"Chapter index — click a tick to jump to that thread",
   btn_src:"View .dlg",btn_save:"Save .dlg",btn_open:"Open",
   tip_open:"Pick a .dlg from the workspace",m_open:"Open .dlg",up_dir:"up",no_dlg:"No script files here",demo_tag:"demo",demo_save:"This is a demo file — the game only reads .dlg. Save as {0} instead?",
@@ -2685,17 +2733,17 @@ trigger: raid Sandbox (95.4, 22.84, -3.98) auto accept 65f0e1c2… if 65f0e1c2�
   m_tab_d:"Controls when the Visit button shows on the trader screen.",m_tab_x:"The tab: line in the header. Always = the trader screen always shows Visit. Otherwise it only appears while that quest is in one of the chosen statuses. Don't pick Locked: a locked quest is not in the player's quest book, so that condition never passes.",
   cp_title:"This script has {0} bits of old-version syntax",
   cp_n:"{0} spots",
-  cp_note:"4.1 was rebuilt from scratch. The lines below either **read differently now or don't read at all** — the file still opens without an error, and you only find out in game.",
+  cp_note:"4.1 was rebuilt from scratch. The lines below either <b>read differently now or don't read at all</b> — the file still opens without an error, and you only find out in game.",
   cp_trader_order:"trader: has the name before the id",
   cp_trader_order_fix:"4.1 wants the id first: trader: <traderId> \"Name\". As written, the quoted text is taken as the trader id.",
   cp_tab_always:"tab: is not followed by if …",
   cp_tab_always_fix:"4.0.13 supported tab: always; 4.1 ignores it silently. Delete the line to always show Talk, or write tab: if <questId>=<status>.",
   cp_hideout_offset:"Hideout trigger coordinates used to be an offset",
-  cp_hideout_offset_fix:"In 4.1 these three numbers are **world coordinates**. Same numbers, completely different spot — measure them again in game (stand on the spot and press F11; the log prints them).",
+  cp_hideout_offset_fix:"In 4.1 these three numbers are <b>world coordinates</b>. Same numbers, completely different spot — measure them again in game (stand on the spot and press F11; the log prints them).",
   cp_trig_offset:"The trigger uses the offset parameter",
   cp_trig_offset_fix:"4.1 dropped it. Remove the word and put world coordinates in the brackets.",
   cp_npc_multiline:"More than one trader line in a single node",
-  cp_npc_multiline_fix:"4.0.13 joined them; 4.1 **keeps only the last one** and the rest are gone the first time you save. Split into several nodes, or merge them into one line.",
+  cp_npc_multiline_fix:"4.0.13 joined them; 4.1 <b>keeps only the last one</b> and the rest are gone the first time you save. Split into several nodes, or merge them into one line.",
   cp_pipe_space:"No spaces around the pipe",
   cp_pipe_space_fix:"4.1 splits on \" | \" (a space on each side). Written as a|b it is read as one piece of text.",
   cp_arrow_space:"No spaces around the arrow",
@@ -2722,7 +2770,7 @@ trigger: raid Sandbox (95.4, 22.84, -3.98) auto accept 65f0e1c2… if 65f0e1c2�
   lang_default:"Default",lang_add:"+ language",lang_stat:"{0} / {1} lines translated",
   lang_add_d:"Add a language tab; untranslated lines fall back to the original.",lang_add_x:"Add a language to this script: switch to its tab and write the translations; untranslated lines show the default text in game. In the file it is one \"en: translation\" line right under the original; the game picks by its own language.",
   m_tr_d2:"Accept / complete / fail can be combined; with any of them set the trigger acts silently instead of opening the dialogue node.",
-  m_tr_d:"raid takes a map id, hideout an area name; press F11 in game for coordinates.",m_tr_x:"hideout = the hideout, place is an area name (IntelligenceCenter / Security / Gym…; the plugin treats it as a note and judges by the coordinates); raid = in a raid, place is the game's internal map id (bigmap / RezervBase / laboratory…; display names like Customs never spawn the trigger), * means any map. Coordinates are world coordinates (stand on the spot and press F11; the log prints them). Only the line you edit gets rewritten — the rest stay byte-for-byte as they were.",
+  m_tr_d:"raid takes a map id, hideout an area name; press F11 in game for coordinates.",m_tr_x:"hideout = the hideout, place is an area name (IntelligenceCenter / Security / RestSpace / Gym…): walking into that area adds the option to its native menu and the coordinates are ignored (put 0; only a chat \"Reply\" teleport uses them); coordinates only count when the place is not an area name or the line is free; raid = in a raid, place is the game's internal map id (bigmap / RezervBase / laboratory…; display names like Customs never spawn the trigger), * means any map. Coordinates are world coordinates (stand on the spot and press F11; the log prints them). Only the line you edit gets rewritten — the rest stay byte-for-byte as they were.",
   m_head_d:"The scene: / actor: header lines; empty omits them.",m_head_x:"Written to the file header as scene: / actor:. Leave empty to omit the line. What you can put here depends on which built-in rooms and characters the game has — still being mapped out, so no dropdown yet.",
   md_title:"VISITAPI EDITOR",md_ok:"OK",md_cancel:"Cancel",
   set_tour_d:"It runs once, the first time you open the dialogue and quest pages. Click here to see it again.",
@@ -2752,7 +2800,7 @@ trigger: raid Sandbox (95.4, 22.84, -3.98) auto accept 65f0e1c2… if 65f0e1c2�
   tr_a_save_d:"Save the shelf.",
 
   tr_k_what:"Restoring is a swap, not an overwrite",
-  tr_k_what_d:"A .bak is kept before every save; restore = swap with it.",
+  tr_k_what_d:"A backup is kept before every save; restore = swap with it.",
   tr_k_secs:"Four sections: bots / dialogue / quests / shelves",
   tr_k_secs_d:"Four cards — four modules of backups.",
   tr_k_do:"One click puts the previous version back",
@@ -2788,10 +2836,11 @@ trigger: raid Sandbox (95.4, 22.84, -3.98) auto accept 65f0e1c2… if 65f0e1c2�
   new_trader:"New trader",new_npc:"Write the trader's first line here.",new_opt2:"An option",
   no_file:"(no file open)",unsaved:"Unsaved changes",saved_ok:"Saved",
   save_nofile:"No file open — click Open first",save_fail:"Save failed:",confirm_discard:"You have unsaved changes. Discard them?",
+  dlg_q_fail:"Dialogue saved; the quest library was not — ",
 tip_save:"Export as a .dlg file (Ctrl+S)",
   bg_set:"Click to set a background",bg_missing:"(asset not found)",
   tip_split:"Drag to resize the node graph",
-  g_add:"＋ New node",g_del:"Delete node",g_fit:"Fit all",g_peek:"Toggle line preview",
+  g_add:"＋ New node",g_fit:"Fit all",g_peek:"Toggle line preview",
   tip_del:"Delete this node and clear jumps pointing at it",tip_rename:"Double-click to rename",
   g_hint:"Drag nodes · drag empty space to pan · scroll to zoom · double-click a title to rename",
   ph_narr:"Narration for this beat…",ph_npc:"What the trader says…",ph_opt:"Option text…",
@@ -2811,10 +2860,17 @@ tip_save:"Export as a .dlg file (Ctrl+S)",
   m_standing:"Standing",m_st_none:"no change",m_st_val:"custom (Enter to apply)",
   m_cond_add:"+ Add a second condition",m_cond_del:"Remove this one",
   m_cond_two:"An option holds at most one “only if” plus one “unless” — that's all the format has room for. The second one automatically takes the opposite kind.",
-  m_hlabel:"Note (kept in the file only, not shown in game)",m_hlabel_ph:"Building materials",
-  m_hlabel_d:"A file-only note; never shown in game.",m_hlabel_x:"A note written after handover: — it stays in the file and is never shown in game (the player only sees the option text), and it does not decide which items are taken: the quest's objectives do, and each click hands in only the first unfinished item objective. Enter to apply.",
   m_items:"Only when items are in the bag",m_items_chip:"has items",
   m_items_d:"Shows only while the player carries something to hand in.",m_items_x:"The option only shows up while the player carries something this quest wants handed over (one is enough). Uses the quest from this option's handover:.",
+  m_confirm:"Important-choice window",m_confirm_chip:"choice",m_confirm_key:"Key (the question's locale key, also the picture name)",m_confirm_no:"Node to jump to on \"No\"",m_confirm_no_ph:"empty = back to the options",
+  m_confirm_d:"Pops the 1.1 \"important choice\" window (the case hand-over one) before this option runs: \"Yes\" runs it, \"No\" goes back to the options or jumps to the node you name. The question lives under this key in the pack's locales; the pictures are choices\\key_yes.png / _no.png.",
+  m_confirm_q_ch:"Question (Chinese)",m_confirm_q_en:"Question (English)",m_confirm_q_ph:"Enter saves it to the quest library",
+  m_confirm_q_nolib:"The question lives in the quest library's locales; loading the library… (if you never pointed the Quests page at one, do that first and come back)",
+  m_cf_yes:"Left · Yes",m_cf_no:"Right · No",m_cf_pick:"Pick a pair…",m_cf_none:"No \"key_yes.png / key_no.png\" pairs in the choices folder yet",
+  g_find_ph:"Find node / line…",g_find_tip:"Searches node names, lines, narration and options (translations too); Enter jumps to the next hit",g_find_none:"No match",
+  ext_nofile:"that trader has no script",ext_nonode:"that script has no such node",ext_open:"Open that script",
+  m_jump_ext:"Jump to another script",m_jump_ext_ph:"traderId:node, then Enter",
+  m_jump_ext_d:"Write it as \"24-character trader id:node name\": the conversation stays open and switches to that node of the other trader's script, name and portrait included (for hijacked-call moments). Only the spelling is checked, not the other file.",
   m_setst:"Set status (neither accept nor hand in — force the quest into a status)",m_setst_on:"+ Add one",m_setst_off:"Don't change status",
   m_setst_d:"Sets a quest status directly, independent of accept / complete.",m_setst_x:"Independent of accept / complete — it can sit on the same option as them. Handy for quiet story progress.",
   m_var:"Branch flag",m_var_set:"Remember (name=integer, Enter to apply)",m_var_if:"Show only when flag equals… (Enter to apply)",
@@ -2849,7 +2905,7 @@ tip_save:"Export as a .dlg file (Ctrl+S)",
   ab_what_b:"An SPT editor for people who don't write code",
   ab_what_d:"Edits your files directly — see the in-game look as you write.",ab_what_x:"Write trader dialogue and build quests, seeing as you go what they will look like in game. It edits the files on your disk directly — there is no project file and no export step; saving is the change.",
   ab_mod:"MODULES",
-  ab_ready:"Ready",ab_todo:"Not built",ab_here:"You are here",
+  ab_ready:"Ready",ab_here:"You are here",
   ab_go:"Open",
   ab_d_about:"This page.",
   ab_d_cloth:"Swap a bot's head, body, legs, hands and voice — pick from the stock game or from what this mod makes.",
@@ -2857,7 +2913,7 @@ ab_d_assort:"Change what a trader sells, for how much, and at which level. It al
   ab_d_dlg:"Edit a .dlg script: lines, branches, backgrounds and video, voice, music — live preview on the right plus the whole flow graph. Needs the VisitAPI plugin for the game to read it.",
   ab_d_chapter:"Edit story chapters laid out like the 1.1 STORY page — icon and banner, sub-quest order, main/optional objectives, journal, related items — all editable in place. Needs VisitAPI 1.2+.",
   ab_d_quest:"Edit SPT quests: objectives, rewards, all four mails, the failure branch, quest chains, and which dialogue option hands a quest out. VisitAPI not required.",
-  ab_d_back:"Roll a file back to the .bak copy this tool leaves behind. Restore = swap with the live file, so a second click swaps back.",
+  ab_d_back:"Roll a file back to the backup this tool keeps. Restore = swap with the live file, so a second click swaps back.",
   ab_d_help:"How to write dialogue and quests — one card per idea, each with an example.",
   ab_env:"ENVIRONMENT",
   ab_e_ws:"Workspace (scripts)",ab_e_ws_d:".dlg files, backgrounds and audio are read from here",
@@ -2885,8 +2941,8 @@ ab_d_assort:"Change what a trader sells, for how much, and at which level. It al
   ab_n1_d:"Quests must live under a mod that actually reads them (e.g. VisitAPI's <code>packs\\\\</code>).",ab_n1_x:"SPT does not scan arbitrary folders. Its <code>CustomQuestService</code> is an in-memory API for mods to call — <b>it reads no files at all</b>. The code that actually reads files is each mod's own loader. So a quest only counts once it lives under a mod that reads it: install the VisitAPI server mod and it reads <code>db\\quests</code> next to itself.",
   ab_n2:"Dialogue needs the plugin, quests don't",
   ab_n2_d:"Quests are plain SPT files; <code>.dlg</code> scripts need VisitAPI.",ab_n2_x:"What the quest side writes are plain SPT quest files — you can build them with no VisitAPI installed, and other mods can use them. <code>.dlg</code> is VisitAPI's own format, so that side does need the plugin.",
-  ab_n3:"A .bak is written before every overwrite",
-  ab_n3_d:"Saved by mistake? Drop the <code>.bak</code> suffix to restore.",ab_n3_x:"Scripts, quests and locale files alike. If you save something you didn't mean to, drop the <code>.bak</code> suffix and it's back.",
+  ab_n3:"A backup is kept before every overwrite",
+  ab_n3_d:"Saved by mistake? The Restore backups page swaps it back in one click.",ab_n3_x:"Scripts, quests and locale files alike. Backups live in the <code>visitapi-editor-backups</code> folder next to the editor, so no <code>.bak</code> files pile up in your mod folders. Saved something you didn't mean to? One click on the Restore backups page and it's back.",
   ab_n4:"Where media goes",
   ab_n4_d:"Backgrounds in <code>backgrounds\\\\</code>, audio in <code>audio\\\\</code> — editor and game share them.",ab_n4_x:"Backgrounds in <code>&lt;workspace&gt;\\backgrounds</code>, audio in <code>&lt;workspace&gt;\\audio</code>. Anything you can pick here will resolve in game — both sides read the same folder.",
   set_title:"Settings",set_lede:"PREFERENCES · STORED LOCALLY",
@@ -3200,6 +3256,10 @@ qe_as_over_capacity:"{0} contains {1}, over the capacity of {2}",
   q_sw_isKey:"Key quest",q_sw_isKey_d:"Marks it as an unlock quest for the client",
   q_sw_canShowNotificationsInGame:"In-raid popups",q_sw_canShowNotificationsInGame_d:"Stock notice on objective completion; keep it on for story sub-quests.",q_sw_canShowNotificationsInGame_x:"Pops a stock notice in raid when an objective completes. Chapters and sub-quests can ignore it: the plugin blocks the stock banners of the story family and shows its own. For a 1.1 story sub-quest (story flag on) turning it off also silences the plugin's own objective banner",
   q_sec_vx:"VisitAPI extras",q_vx_note:"Only take effect for players who have VisitAPI installed; without it they're ignored and the quest runs by stock rules",
+  q_card_stock:"Plain SPT quest",q_card_stock_e:"Ownership, stock switches, note — works without VisitAPI",q_card_story:"Story / VisitAPI quest",q_card_story_e:"1.1 story flags plus the plugin's accept, hand-in, chapter and journal settings",
+  q_vx_g_flags:"Story flags (1.1 fields)",q_vx_g_start:"Accepting",q_vx_g_finish:"Handing in",q_vx_g_after:"After completion",q_vx_g_chapter:"Chapter",
+  q_vx_target:"Which trader to unlock",q_vx_target_d:"Defaults to the trader that issues this quest.",q_m_vxtrader:"Trader to unlock when the quest succeeds",
+  q_sec_lock:"Locks traders when done",q_lock_note:"When this quest succeeds these traders get locked again, the reverse of \"unlock trader on completion\" (plugin 1.3.7). Empty = nothing is locked",q_m_lock:"Trader to lock when the quest succeeds",
   q_vx_anyOf:"Any one objective",q_vx_anyOf_d:"Any single objective completes the quest.",q_vx_anyOf_x:"Completing any single objective makes the quest ready to hand in (stock requires all of them). To make only some of them interchangeable and keep the rest required, use ⋮ → \"Join either-group\" on the objective row",
   q_grp_n:"either-group of {0}",q_a_grp_in:"Join either-group",q_a_grp_out:"Leave either-group",q_tag_grp:"either",q_vis_after_grp:"shown after any of the either-group",
   q_grp_d:"Any one objective in the group counts for the whole group; objectives outside it stay required. A visibility condition pointing at any group member opens once the group is done. Needs the plugin from 2026-09-10 or later",
@@ -3239,7 +3299,7 @@ qe_as_over_capacity:"{0} contains {1}, over the capacity of {2}",
   q_saved_restart:"Saved · restart the SPT server",
   q_saved_restart_d:"A server restart is needed before changes take effect.",q_saved_restart_x:"SPT reads db/quests once, at startup. Without a server restart the game still sees the old data (old switches, old prerequisites). Note too that quests already accepted are not rolled back by editing the json — clear them or test on another profile.",
   qe_sub_prereq_is_chapter:"Deadlock: this sub-quest lists its own chapter as a prerequisite. The chapter only completes once every sub-quest succeeds, and the sub-quest cannot start until the chapter succeeds — neither ever happens. Remove the prerequisite; if startAfter is the one pointing at the chapter, point it at a sibling sub-quest of the same chapter instead.",
-  qe_sub_no_entry:"This is a chapter sub-quest, but neither auto-accept is on, nor does it start after another sub-quest, nor does any .dlg option accept: it — the player cannot get it.",
+  qe_sub_no_entry:"This is a chapter sub-quest, but neither auto-accept is on, nor does it start after another sub-quest or on picking up an item, nor does any .dlg option accept: it — the player cannot get it.",
   qe_sub_no_exit:"This is a chapter sub-quest, but neither auto-complete is on nor does any .dlg option complete: it — it can never be turned in.",
   qe_sub_prereq_is_sub:"This sub-quest lists another sub-quest of the same chapter ({0}) as a stock prerequisite. It never unlocks mid-raid — a locked quest is not in the player quest book at all. Use When it starts, auto-accept after another sub-quest instead, and delete the stock prerequisite.",
   qe_startafter_with_prereq:"This quest sets startAfter but still keeps a stock prerequisite pointing at {0}. While a stock prerequisite is unmet the server never sends the quest to the client, so startAfter never gets a chance. Clear the stock prerequisites.",
@@ -3251,6 +3311,8 @@ qe_as_over_capacity:"{0} contains {1}, over the capacity of {2}",
   qe_cond_autostart_bucket:"conditions has an AutoStart bucket (a 1.1 status). The SPT 4.1 client rejects the whole quest table on it and the login spins forever. Delete the bucket.",
   qe_bad_unlock_trader:"Trader id \"{0}\" under Unlocks visits isn't 24 hex characters.",
   qe_unlock_unknown_trader:"Unlocks visits points at trader {0}… which wasn't found on this machine (mod not installed?). If the game can't find it, nothing is unlocked.",
+  qe_bad_lock_trader:"Trader id \"{0}\" under Locks traders isn't 24 hex characters; the plugin silently skips it.",
+  qe_lock_unknown_trader:"Locks traders points at trader {0}… which wasn't found on this machine (mod not installed?). If the game can't find it, nothing is locked.",
   qe_bad_order:"visitapi.order isn't a number; the plugin treats it as unset (sorted last).",
   qe_bad_area:"Hideout area number {1} in condition {0}… is unknown to the SPT on this machine; it can never complete.",
   qe_bad_transit_map:"Objective {0}…: transit destination “{1}” is not a map found on this machine (use a short map id such as bigmap / TarkovStreets, or any).",
@@ -3358,16 +3420,16 @@ qe_as_over_capacity:"{0} contains {1}, over the capacity of {2}",
 
   /* ══ Backups ══ restore = swap (undoable); revive = bring back a deleted file */
   bk_lede:"Roll back to before the last save",
-  bk_intro:"Before every save or delete the editor keeps the old copy as a same-name .bak (latest one only). Restoring swaps the backup with the live file — clicked the wrong one? Restore again to swap back. Orange rows mean the live file was deleted; restoring revives it (and uses up the backup).",
+  bk_intro:"Before every save or delete the editor keeps the old copy as a backup (latest one only) in the visitapi-editor-backups folder next to the editor — no .bak files are left in your mod folders. Restoring swaps the backup with the live file — clicked the wrong one? Restore again to swap back. Orange rows mean the live file was deleted; restoring revives it (and uses up the backup). The dialogue column lists only .dlg files at the top of the workspace; for ones in subfolders look in the backup folder yourself.",
   bk_none:"No backups",bk_nodir:"Folder not set — this section is not active",
   bk_do:"Restore",bk_s_swap:"Restore = swap back",bk_s_gone:"Deleted — restore revives",
   bk_ask:"Swap \"{0}\" with its backup? Restore again to swap back.",
   bk_ask_gone:"Revive \"{0}\"? Its backup will be used up.",
   bk_done:"Restored: {0}",bk_fail:"Restore failed: {0}",
   bk_swap_left:"Nothing changed: the folder still holds {0} from a restore that failed halfway — that is the live file from back then. Decide what to do with it (rename or delete), then restore again",
-  bk_done_left:"Restored, but swapping the backup back failed: the previous live file is left in {0}; rename it back to .bak if you want it",
+  bk_done_left:"Restored, but keeping the previous live file as the backup failed: it is left as {0} next to the live file; delete it if you don't need it",
 
-  todo:"Not built yet — Dialogue comes first, then the rest reuses the same cards and controls."}};
+  }};
 let lang=pref("lang")
   ||((navigator.language||"").toLowerCase().startsWith("zh")?"zh":"en");
 if(!I18N[lang])lang="zh";
@@ -3451,6 +3513,8 @@ const STATUS=["Locked","AvailableForStart","Started","AvailableForFinish","Succe
 const SHORTK=["st0","st1","st2","st3","st4","st5"];
 const shortStatus=()=>SHORTK.map(T);
 const RESERVED=["@close","@leave","@trade","@services","@tasks","@visit","@start"];
+/* -> 商人id:节点：跨剧本跳转（10-16，对齐 DialogParser.IsExternal）。只认格式，那家剧本在不在由插件开对话时查 */
+const EXT=/^[0-9a-f]{24}:[A-Za-z0-9_.\-]+$/i;
 
 /* ══ .dlg 解析器（对齐插件里的 DialogParser.cs）══ */
 /* ══ 译文行（09-23 SORA 定「写法 A」）══ `en: 译文` 紧跟在原行下面、只放文字；语言代码只认 SPT 那 17 种
@@ -3556,7 +3620,7 @@ function parseDlg(text){
       const nb={text:seg[0].slice(1).trim(),bg:d.bg||"",anim:d.anim,audio:d.audio,lead:take()};n.narr.push(nb);last={o:nb,k:"tr"};continue;}
     if(line.startsWith("- ")||line==="-"){
       const o={t:"",to:null,act:null,gate:null,gate2:null,once:false,always:false,
-               standing:null,setst:null,ifitems:null,setvar:null,ifvar:null,lead:take()};
+               standing:null,setst:null,ifitems:null,setvar:null,ifvar:null,confirm:null,lead:take()};
       let left=seg[0].slice(1).trim();if(left.startsWith("-> "))left=" "+left;const ar=left.indexOf(" -> ");
       o.t=(ar<0?left:left.slice(0,ar)).trim();
       o.to=ar<0?null:left.slice(ar+4).trim();
@@ -3570,9 +3634,15 @@ function parseDlg(text){
         if(["accept","complete","handover"].includes(key)&&o.act)(o.extraActs??=[]).push(o.act);
         if(key==="accept")o.act={kind:"accept",q:qids(v).map(A).join(" ")};
         else if(key==="complete")o.act={kind:"complete",q:qids(v).map(A).join(" ")};
-        else if(key==="handover")o.act={kind:"handover",q:A(sp<0?v:v.slice(0,sp)),label:sp<0?null:v.slice(sp+1).trim()};
+        /* handover: 任务后面那句说明 10-17 SORA 定取消（游戏里从来不显示），对齐 DialogParser：给警告，存盘时去掉 */
+        else if(key==="handover"){o.act={kind:"handover",q:A(sp<0?v:v.slice(0,sp))};
+          if(sp>=0)t.warn.push(`第 ${ln} 行: handover 后面的说明已取消（游戏里从来不显示），存盘时会去掉`);}
         else if(key==="setstatus"){o.setst={q:A(eq<0?v:v.slice(0,eq).trim()),v:eq<0?3:ST(v.slice(eq+1))};}
         else if(key==="ifitems"){o.ifitems={q:v?A(v):""};}
+        /* confirm: 键名 [-> 节点]（对齐 DialogParser 10-15）：先弹关键抉择窗；「否」默认退回选项，写了节点就跳过去 */
+        else if(key==="confirm"){const ar=v.indexOf(" -> "),ck=(ar<0?v:v.slice(0,ar)).trim();
+          if(!ck||/\s/.test(ck))t.warn.push(`第 ${ln} 行: confirm 要写成 'confirm: 键名' 或 'confirm: 键名 -> 节点'`);
+          else o.confirm={key:ck,no:ar<0?null:v.slice(ar+4).trim()};}
         /* 分支记号（对齐 DialogParser.Var）：名字随作者起，值只能是整数 */
         else if(key==="set"||key==="ifvar"){const nm=(eq<0?v:v.slice(0,eq)).trim(),val=parseInt(eq<0?"":v.slice(eq+1),10);
           if(eq<0||!/^[-+]?\d+$/.test(v.slice(eq+1).trim())||!Number.isSafeInteger(val)||val<-2147483648||val>2147483647)t.warn.push(`第 ${ln} 行: 记号要写成 '名字=整数'，如 route=1`);
@@ -3597,9 +3667,11 @@ function parseDlg(text){
   /* 跳转校验 */
   Object.values(t.nodes).forEach(nd=>{
     [...nd.opts.map(o=>o.to),nd.jump].forEach(tg=>{
-      if(tg&&!t.nodes[tg]&&!RESERVED.includes(tg))
+      if(tg&&!t.nodes[tg]&&!RESERVED.includes(tg)&&!EXT.test(tg))
         t.warn.push(`节点 <${nd.name}>: 跳转目标 '${tg}' 不存在`);});
-    if(nd.jump&&RESERVED.includes(nd.jump))t.warn.push(`节点 <${nd.name}>: 末尾自动跳转 '${nd.jump}' 游戏当没写（只认真节点）`);});
+    if(nd.jump&&RESERVED.includes(nd.jump))t.warn.push(`节点 <${nd.name}>: 末尾自动跳转 '${nd.jump}' 游戏当没写（只认真节点）`);
+    if(nd.jump&&EXT.test(nd.jump))t.warn.push(`节点 <${nd.name}>: 末尾自动跳转 '${nd.jump}' 不支持跨剧本（只有选项能跳到别的剧本），游戏当没写`);
+    nd.opts.forEach(o=>{const no=o.confirm?.no;if(no&&!t.nodes[no])t.warn.push(`节点 <${nd.name}>: confirm 点「否」的去处 '${no}' 不存在（只认真节点）`);});});
   /* 文件头里指节点的四样也查：跳不存在的名字 = 直接关闭，作者只会看到「访问按钮点了没反应」 */
   if(Object.keys(t.nodes).length){
     const ref=(where,nd)=>{if(nd&&!t.nodes[nd])t.warn.push(`${where}: 指向的节点 '${nd}' 不存在`);};
@@ -3721,10 +3793,12 @@ const narAt=(n,b)=>n.narr[b<npcAt(n)?b:b-1];
    引号也要转义 —— 这些值会进 title="…" / data-…="…"，不转就能把属性顶出去。 */
 const esc=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
   .replace(/"/g,"&quot;").replace(/'/g,"&#39;");
-const isReal=t=>!!doc.nodes[t], isRsv=t=>RESERVED.includes(t);
+const isReal=t=>!!doc.nodes[t], isRsv=t=>RESERVED.includes(t), isExt=t=>EXT.test(t||"");
 const icoFor=o=>o.act?.kind==="accept"?ICON.quest:o.act?ICON.finish:
   o.to==="@close"||!o.to?ICON.quit:o.to==="@trade"?ICON.trade:ICON.talk;
 const shortQ=q=>q?("…"+String(q).slice(-4)):"";
+/* 芯片上写任务名（1.3.7，SORA：裸 id 看不出是哪条）：任务库读过就用名字（截到 12 字），没读过退回 id 尾巴；id 留在 title 里 */
+const chipQ=q=>{const n=qidName(q);return n?(n.length>12?n.slice(0,12)+"…":n):shortQ(q);};
 /* act.q 里可能是空格隔开的多个任务 id（accept/complete 多任务） */
 const qids=q=>String(q||"").split(/\s+/).filter(Boolean);
 /* 芯片上只放得下 id 的尾巴几位，光看那四位分不出是哪个任务。任务库读过的话就把
@@ -3823,6 +3897,7 @@ function dlgPage(){
         <div><k>${T("hdr_nodes")}</k><v id="fmeta">${Object.keys(doc.nodes).length}</v></div>
       </div>
       <div id="bars" title="${T('tip_bars')}"></div>
+      <div class="gfind"><input id="gfind" placeholder="${esc(T("g_find_ph"))}" title="${esc(T("g_find_tip"))}" autocomplete="off" spellcheck="false"><div class="hits" id="gfindHits" hidden></div></div>
       <span class="sp"></span>
       <span class="saved" id="saved"></span>
       <span class="stat" id="stat"></span>
@@ -3963,18 +4038,19 @@ function drawBody(){
     <span class="otext" style="color:var(--g-dim);font-style:italic">${T("autojump")}</span>
     <button class="jump" data-j="-1">→ ${esc(n.jump)}</button></div>`:"";
   $("body").innerHTML=`<div class="npc${tc}" contenteditable="plaintext-only" data-ph="${esc(ph(n.npc,'ph_npc'))}">${esc(shown(n,"npcTr",n.npc))}</div>`+
-    n.opts.map((o,i)=>{const bad=o.to&&!isReal(o.to)&&!isRsv(o.to);
+    n.opts.map((o,i)=>{const bad=o.to&&!isReal(o.to)&&!isRsv(o.to)&&!isExt(o.to);
       return `<div class="optrow"><button class="kebab" data-k="${i}" title="${T('tip_more')}">⋮</button>
         <img class="ico" src="${icoFor(o)}" alt="">
         <span class="otext${tc}" contenteditable="plaintext-only" data-o="${i}" data-ph="${esc(ph(o.t,'ph_opt'))}">${esc(shown(o,"tr",o.t))}</span>
-        ${[o.act,...(o.extraActs||[])].filter(Boolean).map(a=>qids(a.q).map(q=>`<span class="chip${isQid(q)?"":" bad"}" title="${esc(isQid(q)?qidLabel(q):TD("bad_qid"))}">${esc(a.kind)} ${esc(shortQ(q))}</span>`).join("")||`<span class="chip">${esc(a.kind)}</span>`).join("")}
-        ${o.setst?`<span class="chip s${isQid(o.setst.q)?"":" bad"}" title="${esc(isQid(o.setst.q)?qidLabel(o.setst.q):TD("bad_qid"))}">setstatus ${shortQ(o.setst.q)}</span>`:""}
+        ${[o.act,...(o.extraActs||[])].filter(Boolean).map(a=>qids(a.q).map(q=>`<span class="chip${isQid(q)?"":" bad"}"${isQid(q)?` data-qchip="${q}"`:""} title="${esc(isQid(q)?qidLabel(q):T("bad_qid_d"))}">${esc(a.kind)} ${esc(chipQ(q))}</span>`).join("")||`<span class="chip">${esc(a.kind)}</span>`).join("")}
+        ${o.setst?`<span class="chip s${isQid(o.setst.q)?"":" bad"}"${isQid(o.setst.q)?` data-qchip="${o.setst.q}"`:""} title="${esc(isQid(o.setst.q)?qidLabel(o.setst.q):T("bad_qid_d"))}">setstatus ${esc(chipQ(o.setst.q))}</span>`:""}
         ${o.setvar?`<span class="chip s">set ${esc(o.setvar.n)}=${o.setvar.v}</span>`:""}
         ${o.standing?`<span class="chip s">${T("standing")} ${o.standing.d>0?"+":""}${o.standing.d}${
           o.standing.who?" @"+esc(trName(o.standing.who)):""}</span>`:""}
-        ${o.gate?`<span class="chip g${isQid(o.gate.q)?"":" bad"}" title="${esc(isQid(o.gate.q)?qidLabel(o.gate.q):TD("bad_qid"))}">${o.gate.kind==="if"?T("only_if"):T("unless")} ${o.gate.s.map(x=>shortStatus()[x]).join("/")}</span>`:""}
+        ${o.gate?`<span class="chip g${isQid(o.gate.q)?"":" bad"}"${isQid(o.gate.q)?` data-qchip="${o.gate.q}"`:""} title="${esc(isQid(o.gate.q)?qidLabel(o.gate.q):T("bad_qid_d"))}">${o.gate.kind==="if"?T("only_if"):T("unless")} ${qidName(o.gate.q)?esc(chipQ(o.gate.q))+" ":""}${o.gate.s.map(x=>shortStatus()[x]).join("/")}</span>`:""}
         ${o.ifvar?`<span class="chip g">${T("only_if")} ${esc(o.ifvar.n)}=${o.ifvar.v}</span>`:""}
         ${o.ifitems?`<span class="chip g" title="${esc(T("m_items_d"))}">${T("m_items_chip")}</span>`:""}
+        ${o.confirm?`<span class="chip s" title="${esc(T("m_confirm_d"))}">${T("m_confirm_chip")} ${esc(o.confirm.key)}${o.confirm.no?" → "+esc(o.confirm.no):""}</span>`:""}
         ${o.once?`<span class="chip g">${T("once")}</span>`:""}${o.always?`<span class="chip g">always</span>`:""}
         <button class="jump${bad?" bad":o.to?"":" end"}" data-j="${i}">→ ${esc(o.to||T("end_dlg"))}</button>
         <button class="del" data-d="${i}">✕</button></div>`;}).join("")+jumpRow+
@@ -3984,6 +4060,8 @@ function drawBody(){
   $("body").querySelectorAll(".kebab").forEach(b=>b.onclick=e=>optMenu(e,+b.dataset.k));
   $("body").querySelectorAll(".jump").forEach(b=>b.onclick=e=>jumpMenu(e,+b.dataset.j));
   $("body").querySelectorAll(".del").forEach(b=>b.onclick=()=>{n.opts.splice(+b.dataset.d,1);refresh();});
+  /* 选项上的任务标签：点了右边滑出面板直接改这个任务（drawer.js，10-26） */
+  $("body").querySelectorAll("[data-qchip]").forEach(b=>b.onclick=()=>{if(typeof drawerEdit==="function")drawerEdit(b.dataset.qchip);});
   if($("addOpt"))$("addOpt").onclick=()=>{n.opts.push({t:T("new_opt"),to:null});refresh();};}
 /* 把第 b 拍和第 b+1 拍对调。
    有一拍是台词时**只挪 npcAt，旁白数组一个字不动** —— 台词往右挪一格，
@@ -4091,13 +4169,13 @@ function drawGraph(){
   $("gnodes").innerHTML=(doc.bands||[]).map(b=>
     `<div class="bandlab" style="left:${b.x}px;top:${b.y}px">${esc(b.label)}</div>`).join("")
   +Object.entries(doc.nodes).map(([name,n])=>{
-    const bad=n.opts.some(o=>o.to&&!isReal(o.to)&&!isRsv(o.to));
+    const bad=n.opts.some(o=>o.to&&!isReal(o.to)&&!isRsv(o.to)&&!isExt(o.to));
     const rows=n.opts.length?n.opts.map(o=>{
-      const broken=o.to&&!isReal(o.to)&&!isRsv(o.to);
+      const broken=o.to&&!isReal(o.to)&&!isRsv(o.to)&&!isExt(o.to);
       return `<div class="grow"><span class="t">${esc(o.t)||T("empty")}</span>
         ${o.act?`<span class="q">${o.act.kind[0].toUpperCase()}</span>`:""}
-        ${isRsv(o.to)?`<span class="rsv">${o.to}</span>`:o.to?"":`<span class="rsv">${T("end_short")}</span>`}
-        <span class="sock${broken?" bad":o.to&&isReal(o.to)?"":" end"}"></span></div>`;}).join("")
+        ${isRsv(o.to)?`<span class="rsv">${o.to}</span>`:isExt(o.to)?`<span class="rsv ext${extBad(o.to)?" bad":""}" data-ext="${esc(o.to)}" title="${esc(T("ext_open"))}: ${esc(o.to)}${extBad(o.to)?"（"+esc(extBad(o.to))+"）":""}">→ ${esc(o.to.slice(0,6))}…:${esc(o.to.split(":")[1])}</span>`:o.to?"":`<span class="rsv">${T("end_short")}</span>`}
+        <span class="sock${broken||isExt(o.to)&&extBad(o.to)?" bad":o.to&&isReal(o.to)?"":" end"}"></span></div>`;}).join("")
       :`<div class="gempty">${T("no_opts")}</div>`;
     const jrow=n.jump?`<div class="grow"><span class="t" style="font-style:italic;opacity:.8">${T("auto_j")}</span>
       <span class="sock${isReal(n.jump)?"":" bad"}"></span></div>`:"";
@@ -4115,7 +4193,9 @@ function drawGraph(){
     /* ⋮ 要吃掉 mousedown，否则会被当成"拖节点"，菜单还没弹出来卡片就跟着走了 */
     const r=el.querySelector(".grole");
     r.onmousedown=e=>e.stopPropagation();
-    r.onclick=e=>{e.stopPropagation();roleMenu(e.currentTarget,el.dataset.n);};});
+    r.onclick=e=>{e.stopPropagation();roleMenu(e.currentTarget,el.dataset.n);};
+    /* 跨剧本跳转的目标：点一下直接打开那份剧本的那个节点（改脏了 loadDoc 自己会先问要不要丢） */
+    el.querySelectorAll("[data-ext]").forEach(s=>{s.onmousedown=e=>e.stopPropagation();s.onclick=e=>{e.stopPropagation();openExt(s.dataset.ext);};});});
   drawEdges();}
 /* 双击节点标题改名：改完要把所有指向它的引用一起改掉，否则整条线断链 */
 function editName(old){
@@ -4142,7 +4222,7 @@ function renameNode(old,neo){
   doc.order=(doc.order||[]).map(k=>k===old?neo:k); /* 文件顺序表跟着改名 */
   Object.values(doc.nodes).forEach(n=>{
     if(n.jump===old)n.jump=neo;
-    n.opts.forEach(o=>{if(o.to===old)o.to=neo;});});
+    n.opts.forEach(o=>{if(o.to===old)o.to=neo;if(o.confirm?.no===old)o.confirm.no=neo;});});   /* 关键抉择窗「否」的去处也跟着改名 */
   if(doc.start===old)doc.start=neo;
   if(doc.first===old)doc.first=neo;
   doc.when.forEach(w=>{if(w.node===old)w.node=neo;});
@@ -4176,6 +4256,38 @@ function startDrag(e,name){e.preventDefault();dragged=false;
   const up=()=>{removeEventListener("mousemove",mv);removeEventListener("mouseup",up);setTimeout(()=>dragged=false,0);};
   addEventListener("mousemove",mv);addEventListener("mouseup",up);}
 function applyView(){$("gvp").style.transform=`translate(${gx}px,${gy}px) scale(${gs})`;telem();}
+/* ══ 找节点 / 台词（1.3.7，SORA：71 个节点肉眼翻不过来）══
+   名字、台词、旁白、选项文字连同译文里含关键词的节点都算命中；点一条或回车就把那个节点设成当前、流程图对准它 */
+function findHits(q){q=String(q||"").trim().toLowerCase();if(!q)return[];
+  const has=s=>String(s||"").toLowerCase().includes(q);const hits=[];
+  for(const [n,d] of Object.entries(doc.nodes)){
+    if(n.toLowerCase().includes(q)){hits.push({n,s:""});continue;}
+    const texts=[d.npc,...Object.values(d.npcTr||{}),...d.narr.flatMap(b=>[b.text,...Object.values(b.tr||{})]),...d.opts.flatMap(o=>[o.t,...Object.values(o.tr||{})])];
+    const m=texts.find(has);if(m!==undefined)hits.push({n,s:String(m)});}
+  return hits;}
+function focusNode(name){const n=doc.nodes[name],g=$("graph");if(!n||!g)return;const r=g.getBoundingClientRect();
+  gx=Math.round(r.width/2-(n.x+NW/2)*gs);gy=Math.round(r.height/2-(n.y+70)*gs);applyView();
+  $("gnodes").querySelectorAll(".gnode.hit").forEach(e=>e.classList.remove("hit"));
+  $("gnodes").querySelector(`.gnode[data-n="${CSS.escape(name)}"]`)?.classList.add("hit");}
+function bindFind(){const inp=$("gfind"),list=$("gfindHits");if(!inp||!list)return;inp.value=findQ;
+  const go=name=>{cur=name;beat=npcAt(doc.nodes[cur]);refresh();focusNode(name);};
+  const draw=()=>{const hits=findHits(inp.value);list.hidden=!inp.value.trim();
+    list.innerHTML=hits.length?hits.slice(0,40).map(h=>`<button data-go="${esc(h.n)}"><b>&lt;${esc(h.n)}&gt;</b>${esc(h.s.slice(0,48))}</button>`).join("")
+      :`<button disabled>${T("g_find_none")}</button>`;
+    list.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>go(b.dataset.go));};
+  inp.oninput=()=>{findQ=inp.value;draw();};
+  inp.onkeydown=e=>{if(e.key==="Escape"){inp.value="";findQ="";draw();return;}if(e.key!=="Enter")return;
+    const hits=findHits(inp.value);if(!hits.length)return;const i=hits.findIndex(h=>h.n===cur);go(hits[(i+1)%hits.length].n);};
+  if(findQ)draw();}
+/* ══ 跨剧本跳转的目标（1.3.7）══
+   解析器只认格式；这里把本剧本引用到的别家 .dlg 读一份（工作区顶层、文件名 = 商人 id），拿节点名集合给 stat() 核，缺文件 / 缺节点都点名。
+   读是异步的，读回来再跑一次 stat()；同一家只读一次。 */
+function extEnsure(){const ids=new Set();Object.values(doc.nodes).forEach(d=>d.opts.forEach(o=>{if(isExt(o.to))ids.add(o.to.slice(0,24));}));
+  ids.forEach(tid=>{if(tid in EXTN)return;EXTN[tid]=undefined;
+    api("/api/dlg?path="+encodeURIComponent(tid+".dlg")).then(d=>{EXTN[tid]=new Set([...String(d.text||"").matchAll(/^<([A-Za-z0-9_.\-]+)>/gm)].map(m=>m[1]));stat();})
+      .catch(()=>{EXTN[tid]=null;stat();});});}
+function extBad(to){const s=EXTN[to.slice(0,24)];return s===null?T("ext_nofile"):s&&!s.has(to.slice(25))?T("ext_nonode"):"";}
+function openExt(to){loadDoc(to.slice(0,24)+".dlg",to.slice(25));}
 /* fit 是 setTimeout 排的：这 30ms 里如果切走了页面，graph 就没了 */
 function fit(){const ns=Object.values(doc.nodes);if(!ns.length||!$("graph"))return;
   const minx=Math.min(...ns.map(n=>n.x)),miny=Math.min(...ns.map(n=>n.y))-20;
@@ -4202,6 +4314,7 @@ function wireGraph(){const g=$("graph");applyView();
   $("fit").onclick=fit;
   $("peek").onclick=()=>{showPeek=!showPeek;$("peek").classList.toggle("on",showPeek);drawGraph();};
   $("peek").classList.toggle("on",showPeek);
+  bindFind();
   /* 新节点落在当前视野左上角一点的位置，不参与自动布局（自动布局只在载入时跑一次） */
   $("addNode").onclick=()=>{let i=1;while(doc.nodes["node"+i])i++;const name="node"+i;
     doc.nodes[name]={x:Math.round((-gx+90)/gs),y:Math.round((-gy+70)/gs),
@@ -4211,9 +4324,9 @@ function wireGraph(){const g=$("graph");applyView();
   $("delNode").onclick=()=>{
     if(Object.keys(doc.nodes).length<2)return;
     const gone=cur;delete doc.nodes[gone];doc.order=(doc.order||[]).filter(k=>k!==gone);
-    Object.values(doc.nodes).forEach(n=>{                 /* 顺手把指向它的跳转清空，免得留断链 */
+    Object.values(doc.nodes).forEach(n=>{                 /* 顺手把指向它的跳转清空，免得留断链；confirm 的「否」去处清空 = 退回选项页 */
       if(n.jump===gone)n.jump="";
-      n.opts.forEach(o=>{if(o.to===gone)o.to="";});});
+      n.opts.forEach(o=>{if(o.to===gone)o.to="";if(o.confirm?.no===gone)o.confirm.no=null;});});
     if(doc.start===gone)doc.start=Object.keys(doc.nodes)[0];
     /* 文件头里指着它的也要清：first / when / 触发点的 node。留着回写就是 `first: 已删节点`，游戏里等于直接关闭（2026-09-08 审查） */
     if(doc.first===gone)doc.first=null;
@@ -4287,15 +4400,20 @@ function badQids(){
 /* 正文守卫（与服务端 DlgJson.BadTexts 同一套规则）：.dlg 没有转义，正文里出现分隔符或行首保留符号，写出去再读回就变形 */
 const LEAD_RE=/^(- |>|->|#|\/\/|<[A-Za-z0-9_.\-]+>)/;
 const badText=(s,opt)=>{s=String(s||"");return /[\r\n]/.test(s)||s.includes(" | ")||s.trimEnd().endsWith(" |")||LEAD_RE.test(s.trimStart())||(!!opt&&(s.includes(" -> ")||s.trimEnd().endsWith(" ->")));};
+/* 台词独占一行、没有前缀：以语言代码开头（`en: 你好`）读回来是译文行、只有一个 `-` 读回来是空选项——两种都丢台词（服务端 DlgJson.BadTexts 同一条） */
+const TRLINE_RE=new RegExp("^("+LANGS.join("|")+"):");
+const badNpc=s=>{s=String(s||"").trim();return TRLINE_RE.test(s)||s==="-";};
 function badTexts(){const out=[];
   /* 译文行整行都是文字、不切指令，唯一能把它写坏的是换行（服务端 DlgJson.BadTexts 同一条） */
   const trBad=(bag,where)=>Object.entries(bag||{}).forEach(([l,v])=>{if(/[\r\n]/.test(String(v||"")))out.push(`${where} ${l}`);});
   trBad(doc.nameTr,"trader");(doc.trigTr||[]).forEach((b,i)=>trBad(b,`trigger ${i+1}`));
   Object.entries(doc.nodes).forEach(([n,d])=>{
-    if(badText(d.npc))out.push(`<${n}> ${T("bt_npc")}`);trBad(d.npcTr,`<${n}> ${T("bt_npc")}`);
+    if(badText(d.npc)||badNpc(d.npc))out.push(`<${n}> ${T("bt_npc")}`);trBad(d.npcTr,`<${n}> ${T("bt_npc")}`);
     d.narr.forEach((b,i)=>{if(badText(b.text))out.push(`<${n}> ${T("bt_narr")} ${i+1}`);trBad(b.tr,`<${n}> ${T("bt_narr")} ${i+1}`);});
     d.opts.forEach((o,i)=>{if(badText(o.t,true))out.push(`<${n}> #${i+1}`);trBad(o.tr,`<${n}> #${i+1}`);
-      if(o.act&&o.act.kind==="handover"&&/,/.test(o.act.label||""))out.push(`<${n}> #${i+1} handover`);});});
+      /* confirm: 键名一个词、不含 , | ->；「否」去处是节点名。写出去的 `confirm: a,b` 下次读回按 , 切成未知指令 → 文件拒存（服务端同一条） */
+      if(o.confirm?.key&&/[\s,|]|->/.test(o.confirm.key))out.push(`<${n}> #${i+1} confirm`);
+      if(o.confirm?.no&&!/^[A-Za-z0-9_.\-]+$/.test(o.confirm.no))out.push(`<${n}> #${i+1} confirm ->`);});});
   return out;}
 /* 「游戏当没写」的写法（1.3.3，逐条对着插件核过）：写得出、存得进、游戏里一声不吭地不生效 —— 和断链一样要在页头点名 */
 function deadWrites(){const out=[];
@@ -4303,17 +4421,19 @@ function deadWrites(){const out=[];
   const base=String(filePath||"").split("/").pop();
   if(filePath&&!/\.demo$/i.test(base)&&(String(filePath).includes("/")||!/^[0-9a-f]{24}\.dlg$/i.test(base)))out.push(T("dead_file"));
   Object.entries(doc.nodes).forEach(([n,d])=>{
-    if(d.jump&&isRsv(d.jump))out.push(`<${n}> ${TF("dead_jump",d.jump)}`);            /* 节点末尾的自动跳转只认真节点，@xxx 被忽略 */
+    if(d.jump&&(isRsv(d.jump)||isExt(d.jump)))out.push(`<${n}> ${TF("dead_jump",d.jump)}`);   /* 节点末尾的自动跳转只认本剧本的真节点：@xxx 和 商人id:节点 都被忽略（跨剧本只有选项支持） */
     d.opts.forEach((o,i)=>{if(o.ifitems&&!o.ifitems.q&&o.act?.kind!=="handover")out.push(`<${n}> #${i+1} ${T("dead_ifitems")}`);});});   /* Gates.cs：没 handover: 的裸 ifitems 不加门控 */
   /* 没解锁的任务压根不在玩家的任务簿里：tab: / 触发点门控选「未解锁」永远不满足（TalkButton.TabPasses / VisitTrigger.GatePasses） */
   if((doc.tabS||[]).includes(0))out.push(T("dead_tab_locked"));
   (doc.triggers||[]).forEach((l,i)=>{const t=trigParse(l);const st=t?.gate?String(t.gate).split("=")[1]||"":"";
     if(st.split("/").some(s=>s==="Locked"||s==="0"))out.push(`trigger ${i+1} ${T("dead_gate_locked")}`);});
   return out;}
-function stat(){const bad=[];
+function stat(){const bad=[];extEnsure();
   Object.entries(doc.nodes).forEach(([n,d])=>{
     [...d.opts.map(o=>o.to),d.jump].forEach(to=>{
-      if(to&&!isReal(to)&&!isRsv(to))bad.push(`<${n}> → '${to}'`);});});
+      if(to&&!isReal(to)&&!isRsv(to)&&!isExt(to))bad.push(`<${n}> → '${to}'`);
+      if(to&&isExt(to)&&extBad(to))bad.push(`<${n}> → '${to}'（${extBad(to)}）`);});
+    d.opts.forEach(o=>{const no=o.confirm?.no;if(no&&!isReal(no))bad.push(`<${n}> confirm → '${no}'`);});});   /* 关键抉择窗「否」的去处只认真节点 */
   const bq=badQids(), bt=badTexts(), dw=deadWrites();
   const e=$("stat");if(!e)return;
   const n=bad.length+bq.length+bt.length+dw.length;
@@ -4374,9 +4494,6 @@ function optMenu(e,i){const o=N().opts[i];
   const actRows=()=>!o.act?"":al.length?al.map((q,j)=>qrow("act",q,j)+(multi&&al.length>1?`<div class="opts2"><button data-qdel="${j}">✕ ${T("m_qdel")}</button></div>`:"")).join(""):qrow("act",o.act.q);
   const p=placeAt(at(),`<h4>${T("m_act")}</h4>${seg2(acts,ak.indexOf(o.act?.kind??null),"a")}
     ${o.act?`<h4>${T("m_qid")}</h4>${actRows()}${multi?`<div class="opts2"><button data-qadd>＋ ${T("m_qadd")}</button></div>`:""}`:""}
-    ${o.act&&o.act.kind==="handover"?`<label class="fld"><i>${T("m_hlabel")}</i>
-        <input id="hlIn" value="${esc(o.act.label||"")}" placeholder="${esc(T("m_hlabel_ph"))}"></label>
-      <div class="hint">${TD("m_hlabel")}</div>`:""}
     ${(o.extraActs||[]).map((a,j)=>`<button class="trrow" data-extra="${j}"><b>${esc(a.kind)} · ${esc(qidLabel(a.q))}</b><span>⋮</span></button>`).join("")}
     <h4>${T("m_cond")}</h4>
     ${WHEN.map(([k],j)=>`<button class="trrow" data-w="${j}" aria-pressed="${j===whenIdx(o)}"><b>${T(k)}</b></button>`).join("")}
@@ -4392,7 +4509,7 @@ function optMenu(e,i){const o=N().opts[i];
       <div class="hint">${T("m_cond_two")}</div>`:""}
     </div></details>
     <details class="pmore" data-more${optMore?" open":""}><summary>${T("m_more")}<em>${
-      [o.standing,o.setst,o.setvar,o.ifvar,o.once,o.always,o.ifitems].filter(Boolean).length||T("m_more_d")}</em></summary><div>
+      [o.standing,o.setst,o.setvar,o.ifvar,o.once,o.always,o.ifitems,o.confirm].filter(Boolean).length||T("m_more_d")}</em></summary><div>
     <h4>${T("m_standing")}</h4>${seg2(SDL(),SDV.indexOf(o.standing?o.standing.d:null),"st")}
     <label class="fld"><i>${T("m_st_val")}</i>
       <input id="stIn" value="${o.standing?o.standing.d:""}" placeholder="+0.05"></label>
@@ -4405,6 +4522,15 @@ function optMenu(e,i){const o=N().opts[i];
         <div class="opts2"><button data-setst0>${T("m_setst_off")}</button></div>`
       :`<div class="opts2"><button data-setst1>${T("m_setst_on")}</button></div>`}
     <div class="hint">${TD("m_setst")}</div>
+    <h4>${T("m_confirm")}</h4>
+    <label class="fld"><i>${T("m_confirm_key")}</i><input id="cfIn" value="${o.confirm?esc(o.confirm.key):""}" placeholder="Abyss_choice"></label>
+    <label class="fld"><i>${T("m_confirm_no")}</i><input id="cfNo" value="${o.confirm?.no?esc(o.confirm.no):""}" placeholder="${esc(T("m_confirm_no_ph"))}"${o.confirm?"":" disabled"}></label>
+    ${o.confirm?(QD?.ok?["ch","en"].map(L=>`<label class="fld"><i>${T("m_confirm_q_"+L)}</i><input data-cq="${L}" value="${esc((QD.locales[L]||{})[o.confirm.key]??"")}" placeholder="${esc(T("m_confirm_q_ph"))}"></label>`).join("")
+      :`<div class="hint">${T("m_confirm_q_nolib")}</div>`):""}
+    ${o.confirm?`<div class="cfart">${["yes","no"].map(side=>{const f=`${o.confirm.key}_${side}.png`,has=ASSETS.choices.some(x=>x.name.toLowerCase()===f.toLowerCase());
+      return `<figure${has?"":' class="miss"'}>${has?`<img src="${mediaUrl(f,"choices")}" alt="">`:`<div class="nopic">?</div>`}<figcaption>${T(side==="yes"?"m_cf_yes":"m_cf_no")} · ${esc(f)}</figcaption></figure>`;}).join("")}
+      <div class="opts2"><button data-cfpick>${T("m_cf_pick")}</button></div></div>`:""}
+    <div class="hint">${TD("m_confirm")}</div>
     <h4>${T("m_var")}</h4>
     <label class="fld"><i>${T("m_var_set")}</i><input id="svIn" value="${o.setvar?esc(o.setvar.n+"="+o.setvar.v):""}" placeholder="route=1"></label>
     <label class="fld"><i>${T("m_var_if")}</i><input id="ivIn" value="${o.ifvar?esc(o.ifvar.n+"="+o.ifvar.v):""}" placeholder="route=1"></label>
@@ -4419,7 +4545,7 @@ function optMenu(e,i){const o=N().opts[i];
   p.querySelectorAll("[data-w]").forEach(b=>b.onclick=()=>{const s=WHEN[+b.dataset.w][1];whenCustom.delete(o);
     if(!s){o.gate=o.gate2=null;return back();}
     if(o.gate){o.gate.kind="if";o.gate.s=[...s];return back();}
-    qidMenu(at,"",q=>{o.gate={kind:"if",q,s:[...s]};back();});});
+    qidMenu(at,"",q=>{o.gate={kind:"if",q,s:[...s]};back();},"gate");});
   const wfix=p.querySelector("[data-wfix]");if(wfix)wfix.onclick=()=>{o.gate.s=[2,3];whenCustom.delete(o);back();};
   p.querySelector("[data-wc]").ontoggle=ev=>{ev.target.open?whenCustom.add(o):whenCustom.delete(o);};
   p.querySelector("[data-more]").ontoggle=ev=>{optMore=ev.target.open;};
@@ -4431,16 +4557,16 @@ function optMenu(e,i){const o=N().opts[i];
      游戏里当成任务 id 去查，查不到——门控自动补上以后这个选项干脆不出现。 */
   p.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{const k=ak[+b.dataset.a];
     if(!k){o.act=null;return back();}
-    if(o.act){if(k==="handover"&&qids(o.act.q).length>1)return qidMenu(at,qids(o.act.q)[0],q=>{o.act={kind:k,q};back();});o.act.kind=k;return back();}
-    qidMenu(at,"",q=>{o.act={kind:k,q};back();});});
+    if(o.act){if(k==="handover"&&qids(o.act.q).length>1)return qidMenu(at,qids(o.act.q)[0],q=>{o.act={kind:k,q};back();},k);o.act.kind=k;return back();}
+    qidMenu(at,"",q=>{o.act={kind:k,q};back();},k);});
   p.querySelectorAll("[data-g]").forEach(b=>b.onclick=()=>{const k=gk[+b.dataset.g];
     if(!k){o.gate=o.gate2||null;o.gate2=null;return back();}   /* 撤掉第一条：第二条顶上来，别留孤儿 */
     if(o.gate){if(o.gate2?.kind===k)o.gate2.kind=o.gate.kind;o.gate.kind=k;return back();}
-    qidMenu(at,"",q=>{o.gate={kind:k,q,s:[4]};back();});});
+    qidMenu(at,"",q=>{o.gate={kind:k,q,s:[4]};back();},"gate");});
   p.querySelectorAll("[data-qid]").forEach(b=>b.onclick=()=>{const w=b.dataset.qid,j=+b.dataset.j||0,
     tg=w==="act"?o.act:w==="gate2"?o.gate2:o.gate;
-    const l=qids(tg.q);qidMenu(at,l[j]||tg.q,q=>{l[j]=q;tg.q=l.filter(Boolean).join(" ");back();});});
-  const qadd=p.querySelector("[data-qadd]");if(qadd)qadd.onclick=()=>qidMenu(at,"",q=>{const l=qids(o.act.q);if(!l.includes(q))l.push(q);o.act.q=l.join(" ");back();});
+    const l=qids(tg.q);qidMenu(at,l[j]||tg.q,q=>{l[j]=q;tg.q=l.filter(Boolean).join(" ");back();},w==="act"?tg.kind:"gate");});
+  const qadd=p.querySelector("[data-qadd]");if(qadd)qadd.onclick=()=>qidMenu(at,"",q=>{const l=qids(o.act.q);if(!l.includes(q))l.push(q);o.act.q=l.join(" ");back();},o.act.kind);
   p.querySelectorAll("[data-qdel]").forEach(b=>b.onclick=()=>{const l=qids(o.act.q);l.splice(+b.dataset.qdel,1);o.act.q=l.join(" ");back();});
   /* 状态多选：至少留一个，全点掉等于没有条件，那种情况应该走上面的「不设」 */
   const toggle=(g,i)=>{const s=new Set(g.s||[]);
@@ -4451,25 +4577,37 @@ function optMenu(e,i){const o=N().opts[i];
   /* 第二条门控。**格式只放得下一条 `if:` + 一条 `ifnot:`**（模型是两个单值字段），
      所以第二条的种类只能是第一条的反面，不给它单独的种类开关。 */
   const g2a=p.querySelector("[data-g2add]");
-  if(g2a)g2a.onclick=()=>qidMenu(at,"",q=>{o.gate2={kind:o.gate.kind==="if"?"ifnot":"if",q,s:[4]};back();});
+  if(g2a)g2a.onclick=()=>qidMenu(at,"",q=>{o.gate2={kind:o.gate.kind==="if"?"ifnot":"if",q,s:[4]};back();},"gate");
   const g2d=p.querySelector("[data-g2del]");
   if(g2d)g2d.onclick=()=>{o.gate2=null;back();};
-  /* 上交时的物品说明（`handover: 任务 建筑材料`）：回车生效，清空就把它去掉 */
-  const hl=p.querySelector("#hlIn");
-  if(hl)hl.onkeydown=ev=>{if(ev.key!=="Enter")return;
-    o.act.label=hl.value.trim()||null;back();};
   /* ifitems：背包里有东西可交才显示这个选项。**追加**一条门控，不替换 handover: 自动补的那条 */
   const it=p.querySelector("[data-items]");
   if(it)it.onclick=()=>{o.ifitems=o.ifitems?null:{q:""};back();};
   /* 改状态：和接/交/上交**不是一回事**，它是行级的独立指令，可以和它们同时挂在一个选项上。
      状态值默认 3（AvailableForFinish）——和 .dlg 里裸写 `setstatus: 任务` 的含义一致，回写时会缩成裸写形式。 */
   const st1=p.querySelector("[data-setst1]");
-  if(st1)st1.onclick=()=>qidMenu(at,"",q=>{o.setst={q,v:3};back();});
+  if(st1)st1.onclick=()=>qidMenu(at,"",q=>{o.setst={q,v:3};back();},"setstatus");
   const st0=p.querySelector("[data-setst0]");
   if(st0)st0.onclick=()=>{o.setst=null;back();};
   const stq=p.querySelector("[data-setq]");
-  if(stq)stq.onclick=()=>qidMenu(at,o.setst.q,q=>{o.setst.q=q;back();});
+  if(stq)stq.onclick=()=>qidMenu(at,o.setst.q,q=>{o.setst.q=q;back();},"setstatus");
   p.querySelectorAll("[data-sv]").forEach(b=>b.onclick=()=>{o.setst.v=+b.dataset.sv;back();});
+  /* 关键抉择窗（confirm: 键名 [-> 节点]）：只认回车（同 stIn）。键名清空 = 整条撤掉；「否」去处清空 = 退回选项页 */
+  $("cfIn").onkeydown=ev=>{if(ev.key!=="Enter")return;const ck=$("cfIn").value.trim().split(/\s+/)[0];
+    o.confirm=ck?{key:ck,no:o.confirm?.no||null}:null;back();};
+  $("cfNo").onkeydown=ev=>{if(ev.key!=="Enter"||!o.confirm)return;o.confirm.no=$("cfNo").value.trim()||null;back();};
+  /* 问话文案住在任务库 locales 的 confirm 键下（插件 ChoiceWindow 按键名 Localized），这里直接读写 QD.locales 的 ch / en，
+     回车走任务页那条保存路（questSave：三方合并、.bak、校验）。任务库还没载入就先载一次、载完把菜单原地重开 */
+  if(o.confirm&&QD==null&&!qLoading)questLoad().then(()=>{try{optMenu(e,i);}catch(_){}});
+  p.querySelectorAll("[data-cq]").forEach(inp=>inp.onkeydown=ev=>{if(ev.key!=="Enter"||!QD?.ok)return;
+    (QD.locales[inp.dataset.cq] ??= {})[o.confirm.key]=inp.value.trim();questSave();hide();});
+  /* 挑一对图：choices\ 里同时有 X_yes.png 和 X_no.png 的 X 才算一对，挑中就把键名换成它（问话文案键跟着变，自己去上面那两格写） */
+  const cp=p.querySelector("[data-cfpick]");
+  if(cp)cp.onclick=()=>{const names=ASSETS.choices.map(x=>x.name),lower=new Set(names.map(n=>n.toLowerCase()));
+    const keys=[...new Set(names.map(n=>n.match(/^(.+)_yes\.png$/i)?.[1]).filter(Boolean))].filter(k=>lower.has((k+"_no.png").toLowerCase()));
+    /* 这颗按钮在 #pop 里：place() 先换 innerHTML 再量它，量到的全是 0（弹到屏幕左上角）——照别的二级菜单现取浮层外的锚点 */
+    placeAt(at(),`<h4>${T("m_cf_pick")}</h4><div class="cfpick">${keys.length?keys.map(k=>`<button data-cfk="${esc(k)}"><img src="${mediaUrl(k+"_yes.png","choices")}" alt=""><img src="${mediaUrl(k+"_no.png","choices")}" alt=""><span>${esc(k)}</span></button>`).join(""):`<div class="hint">${T("m_cf_none")}</div>`}</div>`);
+    $("pop").querySelectorAll("[data-cfk]").forEach(b=>b.onclick=()=>{o.confirm={key:b.dataset.cfk,no:o.confirm?.no||null};back();});};
   /* 商人 id 是**跟着好感值走的**：值清掉时一起清掉，不然写手会吐出一条 `standing: 商人=0`
      的空指令——插件 delta==0 根本不注册，文件里却多出一行没人看得懂的东西 */
   const keep=()=>o.standing?.who||null;
@@ -4513,14 +4651,17 @@ async function trMenu(at,cur,pick){
    **任务库和 .dlg 本来就不在同一个文件夹**（.dlg 在 BepInEx\config\VisitAPI，
    任务在某个 mod 的 db\quests），指到哪个 mod 都行，不是非得某一个。
    手填那一格留给"任务不在本机任务库里"的情况：别人的模组、或者文件里写的是别名。
-   `at` 传的是**取锚点的函数**不是元素：载入任务库的过程中界面会重画一次，元素会换新的。 */
-async function qidMenu(at,curId,pick){
+   `at` 传的是**取锚点的函数**不是元素：载入任务库的过程中界面会重画一次，元素会换新的。
+   最上面「＋ 新建任务」（10-26）：当场建一条、挂上，右边滑出面板接着写（drawer.js）；act = 这个选项拿它做什么，决定「接取」默认档。
+   只有选项菜单传 act：触发点 / 页签那几处不给新建——面板「取消」时只会摘选项上的挂接 */
+async function qidMenu(at,curId,pick,act){
   if(!QD){placeAt(at(),`<h4>${T("m_qid")}</h4><div class="hint">${T("q_load")}</div>`);
     await questLoad();}
   const el=at(); if(!el)return hide();          /* 读任务库的工夫用户已经走开了 */
   const list=QD?.ok?Object.entries(QD.quests):[];
   list.sort((a,b)=>(a[1].traderId===doc.trader?0:1)-(b[1].traderId===doc.trader?0:1));
   const p=placeAt(el,`<h4>${T("m_qid")}</h4>
+    ${act&&QD?.ok&&typeof drawerNew==="function"?`<div class="opts2"><button data-qnew>${T("dw_new")}</button></div>`:""}
     ${!QD?.ok?`<div class="hint">${T("m_qid_nodb")}</div>`
       :list.length?`<div class="picker">`+list.map(([id,q])=>
         `<button data-q="${esc(id)}" aria-pressed="${id===curId}">${esc(qname(q))}<em>…${esc(String(id).slice(-6))}</em></button>`
@@ -4530,6 +4671,7 @@ async function qidMenu(at,curId,pick){
       <input id="qidIn" value="${esc(curId||"")}" placeholder="5043a1ce90726f6a536f7286"></label>
     <div class="hint">${TD("m_qid")}</div>`);
   p.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>pick(b.dataset.q));
+  const nw=p.querySelector("[data-qnew]"); if(nw)nw.onclick=()=>drawerNew(pick,act);
   /* 只认回车，不挂 onblur —— 失焦比点击先发生，点列表里的任务会被旧值抢先顶掉 */
   $("qidIn").onkeydown=ev=>{const v=$("qidIn").value.trim();if(ev.key==="Enter"&&v)pick(v);};
 }
@@ -4538,11 +4680,17 @@ function jumpMenu(e,i){const n=N();const o=i>=0?n.opts[i]:null;
   const none=o?T("end_paren"):T("no_jump");
   const targets=o?[...Object.keys(doc.nodes),...RESERVED,none]:[...Object.keys(doc.nodes),none];
   const now=o?o.to:n.jump;
+  /* 跨剧本跳转（-> 商人id:节点，10-16）只给选项、只认回车、只收合格式的；节点末尾的自动跳转不给 */
   const p=place(e,`<h4>${T("m_jump")}</h4><div class="opts2">`+targets.map(t=>
-    `<button data-t="${t}" aria-pressed="${now===t||(!now&&t===none)}">${t}</button>`).join("")+`</div>`);
+    `<button data-t="${t}" aria-pressed="${now===t||(!now&&t===none)}">${t}</button>`).join("")+`</div>`
+    +(o?`<label class="fld"><i>${T("m_jump_ext")}</i><input id="jxIn" value="${o.to&&isExt(o.to)?esc(o.to):""}" placeholder="${esc(T("m_jump_ext_ph"))}"></label><div class="hint">${T("m_jump_ext_d")}</div>`
+      +(o.to&&isExt(o.to)?`<div class="opts2"><button data-extopen>${T("ext_open")}</button></div>${extBad(o.to)?`<div class="hint" style="color:#e07a7a">${esc(extBad(o.to))}</div>`:""}`:""):""));
   p.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{
     const v=b.dataset.t===none?null:b.dataset.t;
-    if(o)o.to=v;else n.jump=v;refresh();hide();});}
+    if(o)o.to=v;else n.jump=v;refresh();hide();});
+  const jx=p.querySelector("#jxIn");
+  if(jx)jx.onkeydown=ev=>{if(ev.key!=="Enter")return;const v=jx.value.trim();if(!isExt(v))return;o.to=v;refresh();hide();};
+  const xo=p.querySelector("[data-extopen]");if(xo)xo.onclick=()=>{hide();openExt(o.to);};}
 function bgMenu(e){const own=bgOwn(),eff=curBg()||"",list=[...ASSETS.bg.map(a=>a.name),T("no_bg")];
   /* 显隐和勾选读**生效的**背景（curBg 会回落到节点），写回找真正的持有者 own —— 否则
      「节点写 once、下面几拍不写 bg」这个最常见的姿势下，列表里那一项还高亮着、开关却不见了 */
@@ -4627,7 +4775,7 @@ function compatScan(text){
   /* 分隔符：老版按 `|` 和 `,` 字符切，新版认的是前后带空格的 " | "。
      ⚠️ 不能见到竖线就报 —— 台词里本来就可能有「要么A|要么B」这种写法，
      那不是分隔符，报出来就是冤枉。所以只认**竖线后面紧跟着一个已知指令**的情况。 */
-  const DIRECTIVE=/\|\s*(accept|complete|handover|setstatus|standing|if|ifnot|set|ifvar|once|always|bg|anim|bgm|audio)\b/;
+  const DIRECTIVE=/\|\s*(accept|complete|handover|confirm|setstatus|standing|if|ifnot|set|ifvar|once|always|bg|anim|bgm|audio)\b/;
   lines.forEach((raw,idx)=>{
     const line=raw.trim();
     if(!line||line[0]==="#"||line.startsWith("//")||trLine(line))return;
@@ -4916,7 +5064,7 @@ function roleMenu(el,name){
 function tabMenu(el){
   /* done() 里的 render() 会把页头整条重建，手上这个按钮当场成了游离节点
      （量位置全是 0，菜单会飘到左上角）。重开一律现取一个新的。 */
-  const tabAt=()=>document.querySelector("[data-tab]")||el;
+  const tabAt=()=>document.querySelector(".cart [data-tab]")||el;   /* 只在页头里找（接线规矩：别用文档级选择器） */
   el=tabAt();
   const on=!!doc.tab;
   const p=placeAt(el,`<h4>${T("m_tab")}</h4>
@@ -5106,8 +5254,9 @@ function note(msg,cls){const e=$("saved");if(!e)return;
 function markDirty(v){
   dirty=v;
   const e=$("saved");if(!e)return;
-  e.textContent=v?T("unsaved"):(filePath?T("saved_ok"):"");
-  e.className="saved "+(v?"dirty":"");}
+  const any=v||(typeof qdirty==="function"&&qdirty());   /* 这里的「保存」连任务库一起存（10-26），任务库没存也算 */
+  e.textContent=any?T("unsaved"):(filePath?T("saved_ok"):"");
+  e.className="saved "+(any?"dirty":"");}
 function autosave(){markDirty(docSnap()!==savedText);}   /* 只和上次载入/保存时的模型快照比对 */
 /* 源码由服务端渲染：看到的就是按下保存会写进文件的那份文本，不会有"预览和实存不一样"这种事 */
 function openSrc(sel){
@@ -5121,24 +5270,35 @@ function openSrc(sel){
     .catch(e=>{$("srcPre").value=String(e.message);});}
 let dlgStamp=null;   /* 打开时文件的修改时间，存盘带回去做乐观锁（见 FileApi /api/dlg） */
 let dlgRoot=null, dlgSaving=false;
+/* 对话页的「保存」（SORA 10-26：对话保存也保存任务文件）：先存 .dlg、存成了再存任务库。
+   顺序照章节页 cSave——任务库存完会照盘上的剧本做校验，反过来会白报一轮「接不到 / 交不掉」。哪一步没成就停在那一步 */
 async function saveDlg(force){
+  /* 还没打开文件（起手模板）时 .dlg 没处存，对话里改的只有任务库那份（「＋ 新建任务」/ 点标签改任务）：照样存它 */
+  if(filePath){if(!await saveDlgFile(force))return;}
+  else if(dirty){note(T("save_nofile"),"dirty");return;}
+  if(typeof qdirty!=="function"||!qdirty())return;
+  note(T("q_saving"),"");
+  const why=await questSave(false);
+  note(why?T("dlg_q_fail")+why:T("saved_ok"),why?"dirty":"hot");}
+/* 只存 .dlg。回 true＝存好了 / 本来就没改 */
+async function saveDlgFile(force){
   document.activeElement?.blur();
   const invalid=document.querySelector("#pop :invalid");
-  if(invalid){invalid.reportValidity();note(T("invalid_trigger"),"dirty");return;}
-  if(dlgSaving)return;
-  if(!filePath){note(T("save_nofile"),"dirty");return;}
+  if(invalid){invalid.reportValidity();note(T("invalid_trigger"),"dirty");return false;}
+  if(dlgSaving)return false;
+  if(!filePath){note(T("save_nofile"),"dirty");return false;}
   /* 没改过就别写：服务端每次落盘都先把 .bak 换成当前内容，干净态再按一次 Ctrl+S 就把唯一一代备份毁了（2026-09-08 审查） */
-  if(!dirty){note(T("saved_ok"),"hot");return;}
+  if(!dirty){note(T("saved_ok"),"hot");return true;}
   /* .dlg.demo 是插件带的示例，游戏只读 *.dlg —— 存回 .demo 等于白改，这里拦一下 */
   if(/\.dlg\.demo$/i.test(filePath)){
     const real=filePath.replace(/\.demo$/i,"");
-    if(!await confirm2(T("demo_save").replace("{0}",real)))return;
+    if(!await confirm2(T("demo_save").replace("{0}",real)))return false;
     let existing=null;
     try{existing=await api("/api/dlg?path="+encodeURIComponent(real));}
-    catch(e){if(e.status!==404){note(T("save_fail")+" "+e.message,"dirty");return;}}
+    catch(e){if(e.status!==404){note(T("save_fail")+" "+e.message,"dirty");return false;}}
     if(existing){
-      if(existing.root!==dlgRoot){note(T("save_fail")+" workspace_changed","dirty");return;}
-      if(!await confirm2(T("dlg_stale")))return;
+      if(existing.root!==dlgRoot){note(T("save_fail")+" workspace_changed","dirty");return false;}
+      if(!await confirm2(T("dlg_stale")))return false;
     }
     filePath=real; dlgStamp=existing?.stamp??null; const fp=$("fpath"); if(fp)fp.textContent=real;
   }
@@ -5148,16 +5308,17 @@ async function saveDlg(force){
   dlgSaving=true;
   try{
     const d=await api(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(docJson())});
-    if(filePath!==savingPath||doc!==savingDoc)return;
+    if(filePath!==savingPath||doc!==savingDoc)return false;
     dlgStamp=d.stamp??dlgStamp;savedText=snap;markDirty(docSnap()!==snap);note(T(dirty?"q_dirty":"saved_ok"),dirty?"dirty":"hot");
     linksRescan();               /* 选项上挂的任务可能刚被改过，任务页那份挂接表跟着更新 */
+    return true;
   }catch(e){
     const msg=String(e.message||"");
     /* 409：打开之后文件被别处改过（另一个窗口、任务页挂接、记事本）。问一句再盖，别默默盖 */
-    if(/"stale"/.test(msg)&&dlgStamp!=null){dlgSaving=false;if(await confirm2(T("dlg_stale")))return await saveDlg(true);return;}
-    if(/bad_text/.test(msg))return note(T("bad_text_save"),"dirty");   /* 顶栏状态条里列着是哪几处 */
-    if(/unsafe_source/.test(msg))return note(T("unsafe_source"),"dirty");
-    note(T("save_fail")+" "+msg,"dirty");}finally{dlgSaving=false;}}
+    if(/"stale"/.test(msg)&&dlgStamp!=null){dlgSaving=false;return await confirm2(T("dlg_stale"))&&await saveDlgFile(true);}
+    if(/bad_text/.test(msg)){note(T("bad_text_save"),"dirty");return false;}   /* 顶栏状态条里列着是哪几处 */
+    if(/unsafe_source/.test(msg)){note(T("unsafe_source"),"dirty");return false;}
+    note(T("save_fail")+" "+msg,"dirty");return false;}finally{dlgSaving=false;}}
 /* 离开页面前拦一下——没有草稿兜底了，改了不存就是真丢。
    四个页面各有各的脏标记（对话 dirty / 任务·章节 qdirty / 服装 bdirty / 货架 adirty），原来只看对话那一个，
    任务改了没存按 F5 直接丢（2026-09-08 审查）。切工程那处（pjOpen）早就是四个一起看的，这里对齐 */
@@ -5193,14 +5354,9 @@ function render(){
   }else if(page==="back"){m.innerHTML=backPage();wireBack();tourMaybe("back");
   }else if(page==="about"){m.innerHTML=aboutPage();wireAbout();tourMaybe("about");
   }else if(page==="set"){m.innerHTML=setPage();wireSettings();
-  }else if(page==="help"){m.innerHTML=helpPage();wireHelp();tourMaybe("help");
-  }else{const p=PAGES.find(x=>x.id===page);
-    m.innerHTML=`<div class="setwrap">
-      <div class="secline"><div class="slab"></div>
-        <div><h1>${T(p.k)}</h1><div class="lede">// SEC.${secNo(p.id)} · MODULE NOT IMPLEMENTED</div></div>
-        <div class="rule"></div></div>
-      <div class="card note"><div class="chead">TODO<span>SEC.${secNo(p.id)}</span></div><div class="row"><div class="lbl">
-        <b>${T(p.k)}</b><span>${T("todo")}</span></div></div></div></div>`;}}
+  }else if(page==="help"){m.innerHTML=helpPage();wireHelp();tourMaybe("help");}   /* 每一页都做完了：没有「未实现」的兜底页 */
+  /* 滑出任务面板（drawer.js）住在 #main 外面：整页重画后跟着刷新，离开对话页就收起 */
+  if(typeof dwRender==="function")dwRender();}
 
 /* ══ 程序介绍页 ══
    这一页不是宣传页：模块表照实标「未实现」，环境卡读的是真路径不是示意图。
@@ -5283,12 +5439,11 @@ function abModules(){
   const D={about:"ab_d_about",cloth:"ab_d_cloth",dlg:"ab_d_dlg",chapter:"ab_d_chapter",
     quest:"ab_d_quest",assort:"ab_d_assort",back:"ab_d_back",help:"ab_d_help"};
   const rows=PAGES.map(p=>{
-    const here=p.id==="about",ok=AB_READY.includes(p.id);
-    /* 能点的才给按钮，不能点的给挂牌——别让用户去按一个什么都不会发生的东西 */
+    const here=p.id==="about";
+    /* 介绍页自己挂「你在这」；其余模块都做完了（AB_READY），一律给「去」按钮 */
     const act=here?`<div class="abst on"><span>${T("ab_here")}</span></div>`
-      :ok?`<button class="btn ghost" data-go="${p.id}"><span>${T("ab_go")}</span></button>`
-         :`<div class="abst"><span>${T("ab_todo")}</span></div>`;
-    return `<div class="row abrow" data-on="${here||ok?1:0}"><div class="ic">${ico(p.icon)}</div>
+      :`<button class="btn ghost" data-go="${p.id}"><span>${T("ab_go")}</span></button>`;
+    return `<div class="row abrow" data-on="1"><div class="ic">${ico(p.icon)}</div>
       <div class="lbl"><b>${T(p.k)}</b><span class="abnote">${T(D[p.id])}</span></div>${act}</div>`;}).join("");
   return `<div class="card"><div class="chead">${T("ab_mod")}
     <span>${AB_DONE} / ${PAGES.length} ${T("ab_ready").toUpperCase()}</span></div>${rows}</div>`;}
@@ -5414,10 +5569,10 @@ function resetDoc(){
 function pjApply(){
   /* 换工程=三根齐换：挂在旧根上的缓存一个不留（QL 是挂接缓存，单换任务库时漏清过一次）。
      对话页打开的文件路径已越界，退回起手模板；素材清单和工作区横幅重新拉。 */
-  QD=null;QROOTS=null;QL=null;BD=null;AD=null;ATPL={};ABENV=null;PJ=null;
+  QD=null;QROOTS=null;QL=null;BD=null;AD=null;ATPL={};ABENV=null;PJ=null;EXTN={};
   resetDoc();applyStatic();markDirty(false);
   api("/api/workspace").then(w=>{WS=w;showWs();}).catch(()=>{});
-  api("/api/assets").then(a=>{ASSETS={bg:a.bg||[],audio:a.audio||[]};}).catch(()=>{});
+  api("/api/assets").then(a=>{ASSETS={bg:a.bg||[],audio:a.audio||[],choices:a.choices||[]};}).catch(()=>{});
   render();
 }
 
@@ -5514,7 +5669,8 @@ $("srcCopy").onclick=()=>{const t=$("srcPre");
 addEventListener("keydown",e=>{
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"){e.preventDefault();
     if(page==="dlg")saveDlg();
-    else if(page==="quest"||page==="chapter"){if(typeof questSave==="function")questSave(false);}
+    else if(page==="chapter"){$("cSave")?.click();}                 /* 章节页：先存剧本再存任务库（「＋ 加一步」刚写进剧本的节点），和它的「保存」按钮同一条路 */
+    else if(page==="quest"){if(typeof questSave==="function")questSave(false);}
     else if(page==="cloth"){if(typeof bPost==="function")bPost(false);}
     else if(page==="assort"){if(typeof aPost==="function")aPost(false);}}
   if(e.key==="Escape")$("srcwrap").classList.remove("on");});
@@ -5529,7 +5685,7 @@ function showWs(){const e=$("wsInfo");if(!e)return;
   e.className=WS.ok?"":"warn";}
 /* 素材清单一次拉全，之后 drawStage 只按文件名查表；素材本体走 /media 由服务端按需读磁盘，
    不再像原型那样把图和视频 base64 内嵌进页面（那会让 exe 涨到 5MB 以上）。 */
-api("/api/assets").then(a=>{ASSETS={bg:a.bg||[],audio:a.audio||[]};if($("bglayer"))drawStage();}).catch(()=>{});
+api("/api/assets").then(a=>{ASSETS={bg:a.bg||[],audio:a.audio||[],choices:a.choices||[]};if($("bglayer"))drawStage();}).catch(()=>{});
 
 /* ══ 心跳 ══
    服务端靠这个判断页面还开着，没人看着就自己退出，不留僵尸进程。
@@ -5590,7 +5746,7 @@ function askRoot(cur){
     <div class="opts2" style="margin-top:.5rem"><button id="rootOk">${T("root_ok")}</button></div>`);
   const go=()=>api("/api/workspace",{method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({path:$("rootIn").value.trim()})})
-    .then(()=>listDir(""))
+    .then(()=>{EXTN={};listDir("");})               /* 换了工作区：别家剧本的缓存是旧工作区的 */
     .catch(e=>note(String(e.message),"dirty"));
   $("rootOk").onclick=go;
   $("rootIn").onkeydown=e=>{if(e.key==="Enter")go();};
@@ -5611,6 +5767,7 @@ async function loadDoc(path,gotoNode){
   if(dirty&&!await confirm2(T("confirm_discard")))return;
   return api("/api/dlg?path="+encodeURIComponent(path)).then(d=>{
     doc=parseDlg(d.text);filePath=d.path;relaid=false;savedText="";
+    EXTN={};                                         /* 别家剧本的节点集重读：对方可能刚被改过（在这里改完保存再切回来），缓存不失效就一直报旧账 */
     tl="";addedLangs=new Set();                      /* 语言页签回到「默认」：那是视图状态，不跟文件走 */
     /* 空文件（帮助页教的起手法：建个空文本改名 .dlg）：没有节点整条渲染链会在 curBg() 上抛，半页空白零提示。补一个入口节点 */
     if(!Object.keys(doc.nodes).length){doc.start=/^[A-Za-z0-9_]+$/.test(doc.start||"")?doc.start:"root";doc.nodes[doc.start]={x:40,y:40,bg:"",narr:[],npc:"",opts:[]};doc.order=[doc.start];}
@@ -5656,3 +5813,4 @@ function place2(html){
 <script src="/ui/bot.js"></script>
 <script src="/ui/assort.js"></script>
 <script src="/ui/back.js"></script>
+<script src="/ui/drawer.js"></script>

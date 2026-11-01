@@ -28,14 +28,15 @@ public static class DialogParser
         // 写在后面的别名在触发器的 accept/finish/fail 里存成字符串 —— 插件 GetConditional("a") 拿 null、
         // 校验器比不中、sub_no_entry 误报，还冒一条「不是 24 位十六进制」的假警告，而回写字节完全正常所以查不出来。
         // 只扫文件头（第一个节点之前）；正式登记（顺序、HeadRaw）仍由 DialogHeaderParser 做。
-        foreach (var raw in text.Split('\n'))
+        var lines = text.Split('\n');
+        foreach (var raw in lines)
         {
             var line = raw.Trim();
             if (line.StartsWith("<")) break;
             var qa = Regex.Match(line, @"^quest\s+(\S+)\s*=\s*(\S+)$", RegexOptions.IgnoreCase);
             if (qa.Success) t.QuestAliases[qa.Groups[1].Value] = qa.Groups[2].Value;
         }
-        foreach (var raw in text.Split('\n'))
+        foreach (var raw in lines)
         {
             ln++;
             var line = raw.Trim();
@@ -71,12 +72,20 @@ public static class DialogParser
             else Body(t, n, line, ln, pending);
         }
         if (n != null) n.Tail.AddRange(pending);
-        t.TabQuestId = A(t, t.TabQuestId);
-        foreach (var tr in t.Triggers) tr.IfQuestId = A(t, tr.IfQuestId);
         foreach (var node in t.Nodes.Values)
+        {
             foreach (var tgt in node.Options.Select(o => o.Target).Append(node.JumpTo))
-                if (tgt != null && !t.Nodes.ContainsKey(tgt) && Array.IndexOf(ReservedTargets, tgt) < 0)
+                if (tgt != null && !t.Nodes.ContainsKey(tgt) && Array.IndexOf(ReservedTargets, tgt) < 0 && !IsExternal(tgt, out _, out _))
                     t.Warnings.Add(DlgLoc.Pick($"节点 <{node.Name}>: 跳转目标 '{tgt}' 不存在", $"Node <{node.Name}>: jump target '{tgt}' does not exist"));
+            // 跨剧本（商人id:节点）只有选项支持（插件 OptionMap / LinkExternal 只扫选项）；节点末尾的 -> 写成外跳，插件当没写（10-29）
+            if (node.JumpTo != null && IsExternal(node.JumpTo, out _, out _))
+                t.Warnings.Add(DlgLoc.Pick($"节点 <{node.Name}>: 末尾自动跳转 '{node.JumpTo}' 不支持跨剧本（只有选项能跳到别的剧本），游戏当没写", $"Node <{node.Name}>: the auto-jump '{node.JumpTo}' cannot cross into another script (only options can); the game ignores it"));
+        }
+        // confirm 点「否」的去处只认真节点（插件那头查不到节点就退回选项页，作者不会知道）
+        foreach (var node in t.Nodes.Values)
+            foreach (var no in node.Options.Select(o => o.ConfirmNo))
+                if (no != null && !t.Nodes.ContainsKey(no))
+                    t.Warnings.Add(DlgLoc.Pick($"节点 <{node.Name}>: confirm 点「否」的去处 '{no}' 不存在（只认真节点）", $"Node <{node.Name}>: confirm \"No\" target '{no}' does not exist (real nodes only)"));
         // 文件头里指节点的四样也要查：跳不存在的名字 = 直接关闭，作者只会看到「访问按钮点了没反应」
         if (t.Nodes.Count > 0)
         {
@@ -159,11 +168,26 @@ public static class DialogParser
         {
             case "accept": o.AcceptIds.AddRange(Ids(t, v)); break;
             case "complete": o.CompleteIds.AddRange(Ids(t, v)); break;
-            case "handover": o.HandoverId = A(t, sp < 0 ? v : v.Substring(0, sp)); o.HandoverLabel = sp < 0 ? null : v.Substring(sp + 1).Trim(); break;
+            // 任务后面那句说明 10-17 SORA 定取消（游戏里从来不显示）：旧文件里写了的给一条警告，存盘时去掉
+            case "handover":
+                o.HandoverId = A(t, sp < 0 ? v : v.Substring(0, sp));
+                if (sp >= 0) t.Warnings.Add(DlgLoc.Pick($"第 {ln} 行: handover 后面的说明已取消（游戏里从来不显示），存盘时会去掉", $"Line {ln}: the note after handover is no longer supported (it was never shown in game) and is dropped on save"));
+                break;
+            // confirm: 键名 [-> 节点]（10-15）：键名一个词；「否」的去处和选项的 -> 一样只认 " -> "
+            case "confirm":
+            {
+                var ar = v.IndexOf(" -> ", StringComparison.Ordinal);
+                var key = (ar < 0 ? v : v.Substring(0, ar)).Trim();
+                // 格式错走 Loss（和别的指令一样）：只警告的话这一条存盘时会整条静默消失（写手只在 ConfirmKey != null 时输出）
+                if (key.Length == 0 || key.IndexOf(' ') >= 0) { Loss(t, ln, "confirm must be 'confirm: key' or 'confirm: key -> node'"); break; }
+                o.ConfirmKey = key;
+                o.ConfirmNo = ar < 0 ? null : v.Substring(ar + 4).Trim();
+                break;
+            }
             case "setstatus": o.SetStatusId = A(t, eq < 0 ? v : v.Substring(0, eq).Trim()); if (eq >= 0) o.SetStatusValue = Status(v.Substring(eq + 1), t, ln); break;
             // 同一选项两条 if:（或两条 ifnot:）模型放不下：任务被后一条盖掉、状态并到一起。原来一声不吭
-            case "if": if (o.IfQuestId != null) Twice(t, ln, "if"); o.IfQuestId = A(t, Gate(v, o.IfStatuses, t, ln)); break;
-            case "ifnot": if (o.IfNotQuestId != null) Twice(t, ln, "ifnot"); o.IfNotQuestId = A(t, Gate(v, o.IfNotStatuses, t, ln)); break;
+            case "if": if (o.IfQuestId != null) Twice(t, ln, "if"); o.IfQuestId = Gate(v, o.IfStatuses, t, ln); break;
+            case "ifnot": if (o.IfNotQuestId != null) Twice(t, ln, "ifnot"); o.IfNotQuestId = Gate(v, o.IfNotStatuses, t, ln); break;
             case "set": o.SetVarName = Var(v, out o.SetVarValue, t, ln); break;
             case "ifvar": o.IfVarName = Var(v, out o.IfVarValue, t, ln); break;
             case "ifitems": o.IfItems = true; o.IfItemsId = A(t, v); break;
@@ -193,8 +217,21 @@ public static class DialogParser
     internal static bool IsQuestId(string s) =>
         s != null && s.Length == 24 && s.All(c => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'));
 
+    /// <summary>`-> 商人id:节点`（10-16 SORA 批准的语法增补）：跳到**另一个商人剧本**的节点，对话不关、说话人跟着换。
+    /// 商人 id 24 位十六进制，节点名用节点头同一套字符。解析器只认格式；那家剧本和节点在不在由插件开对话时查，缺了就当关闭对话并记一条警告。</summary>
+    public static bool IsExternal(string target, out string traderId, out string node)
+    {
+        traderId = node = null;
+        if (target == null || target.Length < 26 || target[24] != ':') return false;
+        var id = target.Substring(0, 24);
+        var name = target.Substring(25);
+        if (!IsQuestId(id) || !name.All(c => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' || c == '.' || c == '-')) return false;
+        traderId = id; node = name;
+        return true;
+    }
+
     /// <summary>`accept: a b c`：空格隔开的多个任务，每个都过一遍别名表。</summary>
-    internal static IEnumerable<string> Ids(DialogTree t, string v) =>
+    static IEnumerable<string> Ids(DialogTree t, string v) =>
         v.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries).Select(x => A(t, x));
 
     /// <summary>`名字=整数`。名字随作者起（set: 和 ifvar: 两边写一样即可），值只能是整数——引擎的变量本子只存 int。</summary>
@@ -209,24 +246,26 @@ public static class DialogParser
         return name.Length > 0 ? name : null;
     }
 
+    /// <summary>`任务=状态/状态…`：状态写进 into，返回过了别名表和格式检查的任务 id（10-24：以前返回裸 id，选项的 if/ifnot 由调用方补 A()，
+    /// tab: 和触发点的 if 则等到 Parse 末尾才补——别名预扫早就把全文件的别名收齐了，这里直接换掉即可，三处一致）。</summary>
     internal static string Gate(string v, List<int> into, DialogTree t, int ln)
     {
         var eq = v.IndexOf('=');
-        if (eq < 0) { t.Warnings.Add(DlgLoc.Pick($"第 {ln} 行: 门控缺少 '=状态'", $"Line {ln}: gate is missing '=status'")); return v.Trim(); }
+        if (eq < 0) { t.Warnings.Add(DlgLoc.Pick($"第 {ln} 行: 门控缺少 '=状态'", $"Line {ln}: gate is missing '=status'")); return A(t, v.Trim()); }
         foreach (var s in v.Substring(eq + 1).Split('/')) into.Add(Status(s, t, ln));
-        return v.Substring(0, eq).Trim();
+        return A(t, v.Substring(0, eq).Trim());
     }
 
     internal static int Status(string s, DialogTree t, int ln)
     {
         s = s.Trim();
-        if (int.TryParse(s, out var i) && i >= 0 && i <= 5) return i;
+        if (int.TryParse(s, out var i) && i >= 0 && i < StatusNames.Length) return i;
         var idx = Array.FindIndex(StatusNames, x => x.Equals(s, StringComparison.OrdinalIgnoreCase));
         if (idx < 0) Loss(t, ln, "unknown quest status: " + s);
         return idx;
     }
 
-    internal static Dictionary<string, string> KV(IEnumerable<string> segs, DialogTree t = null, int ln = 0)
+    internal static Dictionary<string, string> KV(IEnumerable<string> segs, DialogTree t, int ln)
     {
         var d = new Dictionary<string, string>();
         foreach (var s in segs)
@@ -235,10 +274,10 @@ public static class DialogParser
             if (kv.Length == 2)
             {
                 var key = kv[0].Trim().ToLowerInvariant();
-                if (t != null && d.ContainsKey(key)) Loss(t, ln, "duplicate field: " + key);
+                if (d.ContainsKey(key)) Loss(t, ln, "duplicate field: " + key);
                 d[key] = kv[1].Trim();
             }
-            else if (t != null && s.Trim().Length > 0) Loss(t, ln, "unrecognized segment: " + s);
+            else if (s.Trim().Length > 0) Loss(t, ln, "unrecognized segment: " + s);
         }
         return d;
     }
@@ -246,7 +285,6 @@ public static class DialogParser
     internal static string G(Dictionary<string, string> d, string k) => d.TryGetValue(k, out var v) ? v : null;
 
     internal static bool TryNum(string s, out double v) => double.TryParse(s.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out v) && !double.IsNaN(v) && !double.IsInfinity(v);
-    internal static double Num(string s) => TryNum(s, out var v) ? v : 0;
     internal static void Loss(DialogTree t, int ln, string detail)
     {
         t.UnsafeToRewrite = true;

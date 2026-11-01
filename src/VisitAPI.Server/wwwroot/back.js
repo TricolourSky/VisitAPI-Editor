@@ -3,7 +3,7 @@
    跑在 index.html 的内联脚本之后，直接用它的全局：
    T / TF / api / $ / esc / say / confirm2 / secNo / render / page / lang。
 
-   编辑器每次覆盖 / 删除前都会留同名 .bak（只留最近一代），这一页是它的出口。
+   编辑器每次覆盖 / 删除前都会留一份 .bak（只留最近一代；10-26 起住在 exe 旁边的 visitapi-editor-backups\），这一页是它的出口。
    **还原＝对调**：.bak 和现役文件互换，点错了再点一次就换回去 ——
    「不默默覆盖」的老口径在这一页的形态。现役已删的那种，还原＝复活，备份随之用掉。
    ══════════════════════════════════════════════════════════════════ */
@@ -58,7 +58,7 @@ function backPage() {
 }
 
 function wireBack() {
-  document.querySelectorAll("[data-bk]").forEach(b => b.onclick = async () => {
+  ($("main") || document).querySelectorAll("[data-bk]").forEach(b => b.onclick = async () => {   /* 接线从本页根节点往下找（全站规矩） */
     const cut = b.dataset.bk.indexOf("|");
     const area = b.dataset.bk.slice(0, cut), name = b.dataset.bk.slice(cut + 1);
     const disp = name.slice(0, -4);

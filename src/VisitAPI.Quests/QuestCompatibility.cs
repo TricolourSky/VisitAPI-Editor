@@ -44,7 +44,7 @@ public static partial class QuestValidator
         // 1.1 聊天邀请（插件 1.3.4 InviteRouter / ChatInvites）：开了、写了发信商人、不是自动接的任务，一变成可接，发信商人就在聊天里寄一封信，
         // 正文是文案「<任务id> whileAvailableMessageText」。中英都没有：服务端要么不寄（哪种语言都没有），要么照寄、中英玩家看到一串文案键
         if (Bool(call, "isEnabled") && IsMongoId(Str(call, "fromTraderId")) && !Bool(vx, "autoStart")
-            && !LocaleStore.Known.Any(l => !string.IsNullOrWhiteSpace(loc.Get(l, id + " whileAvailableMessageText")))) warn("invite_no_text", []);
+            && !loc.Langs.Keys.Any(l => !string.IsNullOrWhiteSpace(loc.Get(l, id + " whileAvailableMessageText")))) warn("invite_no_text", []);
         var entry = Str(call, "entryPoint");
         if (Bool(call, "isEnabled") && entry.Length > 0 && entry is not ("InLobby" or "InRaid" or "ViaRadio" or "ViaNotebook")) warn("invite_bad_entry", [entry]);
         else if (Bool(call, "isEnabled") && (entry is "ViaRadio" or "ViaNotebook") && Str(call, "dialogueId").Length == 0) warn("invite_no_dialogue", []);

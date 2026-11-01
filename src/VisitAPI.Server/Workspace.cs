@@ -66,7 +66,7 @@ public sealed class Workspace
             foreach (var path in paths) _ = Directory.EnumerateFileSystemEntries(path).FirstOrDefault();
             Root = paths[0]; QuestDb = paths[1]; ModDb = paths[2];
             FindEft();
-            Save();
+            RootsChanged();
             return true;
         }
         catch { return false; }
@@ -92,7 +92,7 @@ public sealed class Workspace
             if (!CanCreate(full)) return false;
             Directory.CreateDirectory(full);          // 指到一个还不存在的目录＝从零开一个新模组（最多新建两层）
             ModDb = full;
-            Save();
+            RootsChanged();
             return true;
         }
         catch { return false; }
@@ -119,8 +119,8 @@ public sealed class Workspace
         return "";
     }
 
-    /// <summary>exe 在游戏目录里就能认出来；认不出再拿工作区兜一次底。</summary>
-    void FindEft()
+    /// <summary>exe 在游戏目录里就能认出来；认不出再拿工作区兜一次底。Program 对记住的工作区只调它（不调 AutoDetect，那会换掉 Root）。</summary>
+    internal void FindEft()
     {
         EftRoot = FindEftFrom(AppContext.BaseDirectory);
         if (EftRoot.Length == 0 && HasRoot) EftRoot = FindEftFrom(Root);
@@ -167,13 +167,13 @@ public sealed class Workspace
                 var pj = Path.Combine(full, PackLayout.PackJson);
                 if (!File.Exists(pj))
                 {
-                    var ver = typeof(Workspace).Assembly.GetName().Version?.ToString(3) ?? "1.3.5";
+                    var ver = typeof(Workspace).Assembly.GetName().Version?.ToString(3);   // 取不到就不写 requires，别钉死在某个旧版本号上
                     var name = JsonSerializer.Serialize(Path.GetFileName(Path.TrimEndingDirectorySeparator(full)));
-                    File.WriteAllText(pj, "{\n  \"name\": " + name + ",\n  \"version\": \"1.0.0\",\n  \"requires\": \"~" + ver + "\",\n  \"author\": \"\",\n  \"description\": { \"ch\": \"\", \"en\": \"\" }\n}\n", new UTF8Encoding(false));
+                    File.WriteAllText(pj, "{\n  \"name\": " + name + ",\n  \"version\": \"1.0.0\",\n" + (ver == null ? "" : "  \"requires\": \"~" + ver + "\",\n") + "  \"author\": \"\",\n  \"description\": { \"ch\": \"\", \"en\": \"\" }\n}\n", new UTF8Encoding(false));
                 }
             }
             QuestDb = full;
-            Save();
+            RootsChanged();
             return true;
         }
         catch { return false; }
@@ -274,8 +274,15 @@ public sealed class Workspace
     public bool SetRoot(string path)
     {
         if (!ApplyRoot(path)) return false;
-        Save();
+        RootsChanged();
         return true;
+    }
+
+    /// <summary>换了目录：记下来，再把新目录里老版本留下的 .bak 搬进备份文件夹（见 BackupApi.Adopt）。</summary>
+    void RootsChanged()
+    {
+        Save();
+        BackupApi.Adopt(this);
     }
 
     /// <summary>

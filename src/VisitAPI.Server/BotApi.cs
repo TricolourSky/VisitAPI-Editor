@@ -137,11 +137,11 @@ public static class BotApi
         }
         // 只写这次送来的文件；盘上有、请求里没有的不动。
         // 删一个 bot 配置靠**明确送一份空的 appearance**（见 BotLookStore.SaveFile），不靠"没发过来"推断。
-        if (acceptedStamp != Stamp(ws)) return Results.Json(new { error = "stale" }, statusCode: 409);
         var batch = new FileBatch();
-        foreach (var name in (r.Files ?? []).Keys) looks.SaveFile(name, batch);
+        foreach (var name in (r.Files ?? []).Keys) looks.SaveFile(name, batch);   // 只往 batch 里塞，还没落盘：stamp 在提交前查一次就够
         if (acceptedStamp != Stamp(ws)) return Results.Json(new { error = "stale" }, statusCode: 409);
-        batch.Commit();
+        try { batch.Commit(); }   // 备份根写不进去 / 现役被占：说原因，不留无正文 500（10-29）
+        catch (Exception e) { Console.WriteLine($"[bots] 保存失败 / save failed: {e}"); return Results.Json(new { error = "write_fail", why = e.Message }, statusCode: 500); }
 
         var fresh = Load(ws);
         var spt = Spt(ws);

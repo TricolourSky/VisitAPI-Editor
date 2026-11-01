@@ -31,8 +31,12 @@ public static class JsonPreserve
             var result = (JsonObject)disk.DeepClone();
             foreach (var key in before.Select(p => p.Key).Except(after.Select(p => p.Key))) result.Remove(key);
             foreach (var (key, value) in after)
-                if (!before.TryGetPropertyValue(key, out var prev)) result[key] = value?.DeepClone();
-                else result[key] = Merge(disk[key], prev, value);
+            {
+                if (!before.TryGetPropertyValue(key, out var prev)) { result[key] = value?.DeepClone(); continue; }
+                // 盘上已经没有这个键（强制覆盖时被别处删掉）、用户又没动它：保持「已删」，别把它写成 null（10-29；任务 / 文案 / 货架 / BOT 四个口都经这里）
+                if (!disk.ContainsKey(key) && JsonNode.DeepEquals(prev, value)) continue;
+                result[key] = Merge(disk[key], prev, value);
+            }
             return result;
         }
         if (baseline is JsonArray a && edited is JsonArray b && original is JsonArray c && a.Count == c.Count)
@@ -99,6 +103,19 @@ public static class JsonPreserve
         }
         var start = (int)r.TokenStartIndex;
         r.Skip();
-        changes.Add((start, (int)r.BytesConsumed, after == null ? "null" : JsonFile.Render(after, style)));
+        changes.Add((start, (int)r.BytesConsumed, after == null ? "null" : Reindent(JsonFile.Render(after, style), bytes, start, style)));
+    }
+
+    /// <summary>整段替换的值是从第 0 列渲染的：把它所在那一行的缩进补到后续各行前面，落盘后内层行的深度才和周围一致（10-29；只影响排版，内容本来就对）。</summary>
+    static string Reindent(string text, byte[] bytes, int start, JsonFile.Style? style)
+    {
+        var nl = (style ?? JsonFile.Style.Default).NewLine;
+        if (!text.Contains(nl)) return text;
+        var lineStart = start;
+        while (lineStart > 0 && bytes[lineStart - 1] != (byte)'\n') lineStart--;
+        var padEnd = lineStart;
+        while (padEnd < start && (bytes[padEnd] == (byte)' ' || bytes[padEnd] == (byte)'\t')) padEnd++;
+        var pad = Encoding.UTF8.GetString(bytes, lineStart, padEnd - lineStart);
+        return pad.Length == 0 ? text : text.Replace(nl, nl + pad);
     }
 }

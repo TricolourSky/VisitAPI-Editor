@@ -1,0 +1,138 @@
+/* ══ 滑出任务面板（drawer.js，SORA 10-26）══
+   终末地零件：斜纹警示条、切角、打开时扫一道光、编号小标题、铭牌、斜切页签、水印字。
+   颜色一律走主题令牌（深色 / 明亮 / 莱茵都跟着换）；斜切走 --sk，莱茵那套是 0，自动变直角。
+   面板在 z-index 60：#pop（80）、物品选择器（95）、确认弹窗（200）都盖在它上面，面板里点出来的菜单不会被挡 */
+.dw{position:fixed;top:var(--hdr);right:0;bottom:var(--tel);z-index:60;width:min(660px,calc(100vw - var(--spine) - 260px));
+  display:flex;flex-direction:column;background:var(--panel);color:var(--ink);
+  clip-path:polygon(24px 0,100% 0,100% 100%,0 100%,0 24px);transform:translateX(104%);visibility:hidden}
+.dw.on{transform:none;visibility:visible}
+.dw::before{content:"";position:absolute;left:0;top:24px;bottom:0;width:2px;background:var(--y);z-index:1}
+@media (prefers-reduced-motion:no-preference){
+  .dw{transition:transform .3s cubic-bezier(.2,.8,.2,1),visibility 0s .3s}
+  .dw.on{transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+  .dw.on::after{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:var(--y);box-shadow:0 0 14px var(--y);
+    pointer-events:none;z-index:2;animation:dwscan .7s cubic-bezier(.3,.6,.4,1) forwards}
+  .dwst.hot u{animation:dwblink 1.4s steps(2) infinite}}
+@keyframes dwscan{0%{top:0;opacity:1}85%{opacity:1}100%{top:100%;opacity:0}}
+@keyframes dwblink{50%{opacity:.3}}
+.dwstripe{flex:0 0 auto;height:7px;margin-left:24px;background:repeating-linear-gradient(-45deg,var(--y) 0 7px,transparent 7px 14px)}
+
+/* ── 头：标签行 / 任务名 / 四块铭牌 / 页签 ── */
+.dwhd{flex:0 0 auto;display:flex;flex-direction:column;gap:.55rem;padding:.55rem 1rem 0 1.4rem}
+.dwtop{display:flex;align-items:center;gap:.5rem;min-height:30px}
+.dwtop i{font:9.5px/1 var(--mono);font-style:normal;letter-spacing:.2em;color:var(--ink-3)}
+.dwtop .sp{flex:1 1 auto}
+.dwtop code{font:10px/1 var(--mono);color:var(--ink-3)}
+.dwtag{font:700 10.5px/1 var(--mono);padding:.24rem .5rem;background:var(--y);color:var(--y-ink);letter-spacing:.06em}
+.dwst{display:inline-flex;align-items:center;gap:.35rem;font:10px/1 var(--mono);padding:.24rem .5rem;
+  box-shadow:inset 0 0 0 1px var(--line-2);color:var(--ink-2)}
+.dwst u{width:6px;height:6px;background:var(--ok)}
+.dwst.hot u{background:var(--o)}
+.dwbtn{height:28px;padding:0 .7rem;border:0;background:transparent;box-shadow:inset 0 0 0 1px var(--line-2);color:var(--ink-2);
+  font:12px var(--ui);cursor:var(--cur-p)}
+.dwbtn:hover{box-shadow:inset 0 0 0 1px var(--y);color:var(--ink)}
+.dwname{display:flex;align-items:center;gap:.7rem}
+.dwname .slab{width:6px;align-self:stretch;min-height:34px;background:var(--y);flex:0 0 auto}
+.dwnm{flex:1 1 auto;min-width:0;padding:.15rem .3rem;font-size:21px;font-weight:700;letter-spacing:.03em;color:var(--ink);
+  outline:0;box-shadow:inset 0 -1px 0 var(--line-2)}
+.dwnm:focus{background:var(--panel-2);box-shadow:inset 0 -2px 0 var(--y)}
+.dwnm:empty::before,.dwtxt:empty::before{content:attr(data-ph);color:var(--ink-3)}
+.dwmeta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.dwmeta button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;padding:.38rem .55rem .42rem .7rem;border:0;
+  background:var(--panel-2);box-shadow:inset 3px 0 0 var(--y);color:var(--ink);font:12.5px var(--ui);text-align:left;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:var(--cur-p)}
+.dwmeta button k{font:9px/1 var(--mono);letter-spacing:.12em;color:var(--ink-3)}
+.dwmeta button:hover{background:var(--panel-3)}
+.dwtabs{display:flex;gap:4px;padding-bottom:.6rem;border-bottom:1px solid var(--line)}
+.dwtabs button{height:32px;padding:0 1.1rem;border:0;background:var(--panel-3);color:var(--ink-2);font:13px var(--ui);
+  transform:skewX(var(--sk));cursor:var(--cur-p)}
+.dwtabs button span{display:block;transform:skewX(calc(var(--sk) * -1))}
+.dwtabs button s{text-decoration:none;font:9px/1 var(--mono);letter-spacing:.12em;margin-left:.5rem;opacity:.7}
+.dwtabs button:hover{color:var(--ink)}
+.dwtabs button[aria-selected="true"]{background:var(--y);color:var(--y-ink);font-weight:700}
+
+/* ── 身：编号小标题 + 各块；任务卡那几行（.trow / .tcards / .tempty）直接借 quest.css，这里只收窄边距 ── */
+.dwbody{flex:1 1 auto;min-height:0;overflow:auto;padding:.3rem 0 1.4rem;position:relative;z-index:1}
+.dwwm{position:absolute;right:18px;bottom:60px;font:600 84px/1 var(--mono);letter-spacing:.04em;color:var(--ink);opacity:.045;pointer-events:none}
+.dwsec{display:flex;align-items:center;gap:.5rem;padding:.9rem 1rem .4rem 1.4rem}
+.dwsec b{font:700 10.5px/1 var(--mono);padding:.16rem .32rem;background:var(--y);color:var(--y-ink)}
+.dwsec h5{font-size:13.5px;font-weight:700;color:var(--ink)}
+.dwsec s{text-decoration:none;font:9.5px/1 var(--mono);letter-spacing:.16em;color:var(--ink-3)}
+.dwsec i{flex:1 1 auto;height:1px;background:var(--line)}
+.dwsec .add{border:0;background:transparent;color:var(--ink-3);font-size:12px;padding:.2rem .5rem;cursor:var(--cur-p)}
+.dwsec .add:hover{background:var(--y);color:var(--y-ink);font-weight:700}
+.dwtxt{margin:0 1rem 0 1.4rem;min-height:3.4em;padding:.5rem .65rem;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line);
+  font-size:13px;line-height:1.6;white-space:pre-wrap;outline:0}
+.dwtxt:focus{box-shadow:inset 0 0 0 1px var(--y)}
+.dwseg{display:flex;flex-wrap:wrap;gap:4px;margin:0 1rem 0 1.4rem}
+.dwseg+.dwseg{margin-top:4px}
+.dwseg button{height:30px;padding:0 .9rem;border:0;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line-2);color:var(--ink-2);
+  font:12.5px var(--ui);cursor:var(--cur-p);clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,0 100%)}
+.dwseg button:hover:not(:disabled){color:var(--ink);box-shadow:inset 0 0 0 1px var(--y)}
+.dwseg button[aria-pressed="true"]{background:var(--y);color:var(--y-ink);font-weight:700;box-shadow:none}
+.dwseg button:disabled{opacity:.4}
+.dwline{margin:.4rem 1rem 0 1.4rem;font-size:12px;line-height:1.6;color:var(--ink-2)}
+.dw .trow,.dw .tempty,.dw .tcards{margin-left:1.4rem;margin-right:1rem}
+.dw .trow .bar{width:80px}
+
+/* ── 章节：章节芯片 / 章节名 / 第几步 / 步骤时间线（本任务那一行是黄菱形） ── */
+.dwchips{display:flex;flex-wrap:wrap;gap:4px;padding:.9rem 1rem .6rem 1.4rem}
+.dwchips button{height:32px;padding:0 .8rem;border:0;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line-2);color:var(--ink);
+  font:12.5px var(--ui);cursor:var(--cur-p);clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,0 100%)}
+.dwchips button s{text-decoration:none;font:10px/1 var(--mono);margin-left:.45rem;opacity:.65}
+.dwchips button:hover{box-shadow:inset 0 0 0 1px var(--y)}
+.dwchips button[aria-pressed="true"]{background:var(--y);color:var(--y-ink);font-weight:700;box-shadow:none}
+.dwchips .dwnewc{background:transparent;color:var(--ink-2);outline:1px dashed var(--line-2);outline-offset:-1px;box-shadow:none}
+.dwfld{display:flex;align-items:center;gap:.6rem;margin:0 1rem .55rem 1.4rem}
+.dwfld k{flex:0 0 auto;font:9.5px/1 var(--mono);letter-spacing:.12em;color:var(--ink-3)}
+.dwfld span{flex:1 1 auto;padding:.38rem .6rem;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line);font-size:13px;outline:0}
+.dwfld span:focus{box-shadow:inset 0 0 0 1px var(--y)}
+.dwplace{display:flex;align-items:baseline;flex-wrap:wrap;gap:.3rem .8rem;margin:.2rem 1rem .6rem 1.4rem}
+.dwplace b{font-size:13px;color:var(--ink)}
+.dwplace i{font-style:normal;font-size:11.5px;color:var(--ink-3)}
+.dwsteps{list-style:none;margin:0 1rem 0 1.4rem;padding:0}
+.dwsteps li{position:relative;margin-left:6px;padding:0 0 4px 22px;border-left:1px solid var(--line-2)}
+.dwsteps li::before{content:"";position:absolute;left:-4px;top:12px;width:7px;height:7px;background:var(--line-2)}
+.dwsteps li>button,.dwsteps li.me>div{width:100%;display:flex;align-items:center;gap:.6rem;min-height:32px;padding:0 .7rem;
+  border:0;background:var(--panel-2);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink-2);font:12.5px var(--ui);text-align:left}
+.dwsteps li>button{cursor:var(--cur-p)}
+.dwsteps li>button:hover{color:var(--ink);box-shadow:inset 0 0 0 1px var(--y)}
+.dwsteps b{flex:0 0 auto;width:22px;font:10.5px/1 var(--mono);color:var(--ink-3)}
+.dwsteps span{flex:1 1 auto;min-width:0}
+.dwsteps em{font:normal 9.5px/1 var(--mono);padding:.16rem .34rem;background:var(--line-2);color:var(--ink)}
+.dwsteps .dwfirst{background:transparent;color:var(--ink-3);box-shadow:none;outline:1px dashed var(--line-2);outline-offset:-1px}
+.dwsteps li.me::before{left:-6px;top:13px;width:11px;height:11px;background:var(--y);transform:rotate(45deg)}
+.dwsteps li.me>div{min-height:38px;padding-right:.35rem;background:rgba(var(--y-rgb),.13);box-shadow:inset 0 0 0 1px var(--y);color:var(--ink)}
+.dwsteps li.me b,.dwsteps li.me span{color:var(--ink);font-weight:700}
+.dwsteps li.me .dwme{background:var(--y);color:var(--y-ink)}
+.dwsteps li.me button{width:28px;height:26px;border:0;background:transparent;box-shadow:inset 0 0 0 1px var(--line-2);color:var(--ink);cursor:var(--cur-p)}
+.dwsteps li.me button:hover:not(:disabled){box-shadow:inset 0 0 0 1px var(--y)}
+.dwsteps li.me button:disabled{opacity:.35}
+
+/* ── 用到它的对话 ── */
+.dwref{display:flex;align-items:center;gap:.7rem;width:calc(100% - 2.4rem);min-height:38px;margin:4px 1rem 0 1.4rem;padding:0 .75rem;border:0;
+  background:var(--panel-2);box-shadow:inset 3px 0 0 var(--y);color:var(--ink);font:12.5px var(--ui);text-align:left;cursor:var(--cur-p)}
+.dwref:first-child{margin-top:.9rem}
+.dwref:hover{background:var(--panel-3)}
+.dwref code{flex:0 0 auto;font:10.5px/1 var(--mono);color:var(--ink-3)}
+.dwref span{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dwref em{flex:0 0 auto;font:normal 10.5px/1 var(--mono);padding:.16rem .36rem;background:var(--y);color:var(--y-ink)}
+
+/* ── 脚：确定 / 取消 / 说明，右下角一个角括号 ── */
+.dwft{flex:0 0 auto;position:relative;z-index:1;display:flex;align-items:center;gap:.6rem;padding:.65rem 1rem .65rem 1.4rem;
+  border-top:1px solid var(--line);background:var(--panel-2)}
+.dwft::after{content:"";position:absolute;right:6px;bottom:6px;width:9px;height:9px;border-right:2px solid var(--y);border-bottom:2px solid var(--y)}
+.dwft .sp{flex:1 1 auto}
+.dwft .dwbtn{height:36px}
+.dwok{height:36px;padding:0 1.4rem;border:0;background:var(--y);color:var(--y-ink);font:700 13.5px var(--ui);cursor:var(--cur-p);
+  clip-path:polygon(0 0,calc(100% - 11px) 0,100% 11px,100% 100%,0 100%)}
+.dwok:hover{filter:brightness(1.08)}
+.dwhint{max-width:46%;font-size:11px;line-height:1.45;color:var(--ink-3);text-align:right}
+
+/* 任务页上的「← 回到对话」（展开成整页之后） */
+.dwback{position:fixed;right:22px;bottom:calc(var(--tel) + 16px);z-index:60;height:38px;padding:0 1.1rem;border:0;
+  background:var(--y);color:var(--y-ink);font:700 13px var(--ui);cursor:var(--cur-p);
+  clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%)}
+/* 选项行上的任务标签点了直接开面板 */
+#body [data-qchip]{cursor:var(--cur-p)}
+#body [data-qchip]:hover{outline:1px solid var(--y);outline-offset:1px}

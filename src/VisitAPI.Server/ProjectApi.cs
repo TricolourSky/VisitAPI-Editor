@@ -40,10 +40,10 @@ public static class ProjectApi
                 var dir = Path.GetDirectoryName(full);
                 if (string.IsNullOrEmpty(dir)) return Results.BadRequest(new { error = "bad_path", path });
                 Directory.CreateDirectory(dir);
-                if (File.Exists(full)) File.Copy(full, full + ".bak", true);   // 全站口径：覆盖前留一代
                 var name = (r.Name ?? "").Trim();
                 if (name.Length == 0) name = Path.GetFileNameWithoutExtension(full);
-                File.WriteAllLines(full, new[] { "name=" + name, "root=" + ws.Root, "quests=" + ws.QuestDb, "mods=" + ws.ModDb });
+                // 全站口径：先 .tmp 再顶上、覆盖前留一代（在编辑器的备份文件夹里）——TextFile 一步到位（以前直接 WriteAllLines 覆盖）
+                Quests.TextFile.Write(full, string.Join("\n", "name=" + name, "root=" + ws.Root, "quests=" + ws.QuestDb, "mods=" + ws.ModDb) + "\n");
                 Remember(ws, full);
                 return Results.Json(new { ok = true, path = full, name });
             }

@@ -93,7 +93,7 @@
 .qnode.dim{opacity:.22}
 .qnode.dim:hover{opacity:1}
 /* 出口方块是可拖的：给个 crosshair，并且比入口方块大一点好抓 */
-.qsock{cursor:var(--cur-cr);width:9px;height:9px;right:-5px}
+.qsock{cursor:var(--cur-cr)}   /* 尺寸在下面那条 .qsock 里（出口方块比入口大一点好抓）；写在这儿会被它盖掉 */
 .qsock:hover{background:var(--y);outline:2px solid var(--y)}
 .trow .tag{transform:skewX(var(--sk));background:var(--line-2);padding:.02rem .3rem;flex:0 0 auto}
 .trow .tag s{display:block;transform:skewX(calc(var(--sk) * -1));text-decoration:none;
@@ -260,8 +260,8 @@
   overflow:hidden;text-overflow:ellipsis}
 .qnode .qs{padding:.1rem .5rem .38rem .8rem;font:9px/1.5 var(--mono);color:var(--ink-3);display:flex;gap:.55rem}
 .qnode .qs b{color:var(--ink-2);font-weight:400}
-.qsock{position:absolute;width:7px;height:7px;background:var(--line-2);outline:1px solid var(--graph-bg);
-  right:-4px;top:15px}
+.qsock{position:absolute;width:9px;height:9px;background:var(--line-2);outline:1px solid var(--graph-bg);
+  right:-5px;top:14px}
 .qnode[data-cur="1"] .qsock{background:var(--y)}
 .qsockin{position:absolute;width:7px;height:7px;background:var(--tech);outline:1px solid var(--graph-bg);
   left:-4px;top:15px}
@@ -462,6 +462,15 @@
 /* 折进来的块自带的段标题让位给折叠条（加号按钮保留） */
 .qfold .qfbody>.tsec>h5,.qfold .qfbody>.tsec>u{display:none}
 
+/* ── 属性面（10-16 SORA）：普通 SPT 任务一张折叠卡、剧情 / VisitAPI 任务一张折叠卡（黄侧条 + 角标）；
+   卡里的段标题要显示，所以内容包在 .qcard 里（上面那条「折进来的块段标题让位」只管直接子级） ── */
+.qfold.story{border-left:3px solid var(--y);background:rgba(var(--y-rgb),.035)}
+.qfold>summary .vxtag{font:9px/1 var(--mono);letter-spacing:.16em;color:var(--y-ink);background:var(--y);padding:.22rem .42rem;font-style:normal}
+.qcard>.tsec.vxsub{padding-top:.85rem}
+.qcard>.tsec.vxsub h5{color:var(--ink-2);letter-spacing:.14em}
+.qcard>.tsec.vxsub h5::before{content:"· "}
+.qcard .qfold{margin:8px .9rem}
+
 /* ── 莱茵生命：这一页写死深色的零件 ──
    · 聊天邀请预览（.qinv）在另两套里照游戏画（左黑右金）；莱茵按作者要求一起换成纸面：
      左纸右浅金的渐变，按钮换铜底浅字，不斜切
@@ -474,3 +483,6 @@
 :root[data-theme="rhine"] .qinv i{background:var(--o);color:#FFF8EE}
 :root[data-theme="rhine"] .gframe i{border-color:var(--line-2)}
 :root[data-theme="rhine"] .xclose:hover{color:var(--err);border-color:var(--err)}
+/* 明亮主题同样是浅底：这两条照莱茵 */
+:root[data-theme="light"] .gframe i{border-color:var(--line-2)}
+:root[data-theme="light"] .xclose:hover{color:var(--err);border-color:var(--err)}
