@@ -1,82 +1,60 @@
 # VisitAPI Editor
 
-> A visual editor for SPT 4.1.x — dialogue, quests, chapters, bot outfits and trader stock
+> A visual story editor for SPT 5.0: dialogue, chapters, quests, hint cards, bot outfits and trader stock
 
 **English** · [中文](README.zh-CN.md)
 
----
+![VisitAPI Editor](VisitAPI%20Editor%20Showcase.png)
 
-It exists so that **people who don't write code** can make content for SPT traders.
+It lets **people who don't write code** write stories for SPT. It is the companion to the [VisitAPI](https://github.com/TricolourSky/VisitAPI) framework: write here, and saving builds your work straight into a content pack that VisitAPI loads into the game.
+
+> Current version **1.4.0**, for VisitAPI 1.4.0 and SPT 5.0.0.
+>
+> Still on SPT 4.1.x? Use [1.3.7](https://github.com/TricolourSky/VisitAPI-Editor/releases/tag/V1.3.7).
+
+## What it does
 
 | | |
 |---|---|
-| **Dialogue** | Edit a `.dlg` script while seeing how it will look in Tarkov's dialogue box — backgrounds, video, voice, music — with the whole branching structure drawn as a flow graph. Language tabs above the preview let you write each of the 17 SPT languages in place. Anything the game would silently ignore is pointed out before you save. Pairs with the [VisitAPI](https://github.com/TricolourSky/VisitAPI) trader-dialogue framework. |
-| **Chapters** | String quests into one chapter of the STORY tab: the card is laid out like the 1.1 story page (icon and banner, main/optional objectives, journal, related items) and edited in place; sub-quest order, auto-accept/complete, chaining, timed trader contact and multiple endings are one click. Needs VisitAPI 1.2+ (1.3.3 for zones, timed contact and multiple endings). |
-| **Quests** | Writes plain SPT quest files and **does not need VisitAPI**. Objectives (including zone visits), rewards, fail branches, mails; item, map and trader lists come from the game's own data, so nobody has to memorise 24-character ids. |
-| **Bot outfits** | Put the clothes your mod adds onto any SPT bot type. The body/hands mismatch that gives NPCs hollow forearms is caught before you save. |
-| **Trader stock** | Lay out what a trader sells on a 1:1 copy of Tarkov's shelf, with checks for the mistakes the server never reports — an ammo box sold empty, an item priced but not unlocked. |
-| **Restore** | Every overwrite keeps a backup in the `visitapi-editor-backups` folder next to the editor (no `.bak` files in your mod folders). This page swaps them back. |
+| **Dialogue** | The in-game dialogue view on one side, a flowchart of the whole story on the other. Add backgrounds, videos, voice, music and 3D scenes, and translate in place with one tab per language. |
+| **Chapters** | Lay out a chapter the way the stock Story tab shows it: icon, banner, main and optional objectives, journal and related items, all edited in place. |
+| **Quests** | Standard SPT quest files: objectives, rewards, mail, failure branches and quest chains. Items, maps and traders are picked from lists, so you don't have to memorize 24-character IDs. |
+| **Hints** | The small card that slides in on the right when the player enters a raid, reaches a place or moves a quest forward. |
+| **Outfits** | Change a bot's head, body, hands, bottom and voice, using stock pieces or the ones your mod adds. |
+| **Assort** | Set what a trader sells, for how much and at which level. It reminds you when a container is still empty. |
+| **Backups** | The previous version is kept on every save, and one click brings it back. |
+| **Guide** | From your first dialogue to a full story chapter, one card per topic, each with an example. |
 
-Dialogue and quests are wired together: a quest can be attached to the dialogue option that hands it
-out, and one click jumps between the two.
-
-Every module walks you through itself the first time you open it — a step-by-step tour that points at the
-real buttons. Settings → "Replay the tour" runs it again.
+- **Save to build**: saving builds your scripts into the selected content pack and points to the exact line if something is wrong.
+- **Extra lines for stock traders**: add your own options to the main page of 12 stock traders such as Prapor and Therapist, using their own animations and Russian voice clips.
+- **Import 4.1 scripts**: press **Open** on the Dialogue page and choose **Import from 4.1.6…** to convert them to the new syntax.
+- **English and Chinese**: the interface, error messages and guide come in both languages.
+- **Guided tours**: each page walks you through itself the first time you open it. To see the tours again, choose **Replay the tour** on the Guide page.
 
 ## Install
 
-1. Download `VisitAPI.Editor.exe` from [Releases](../../releases)
-   — the [VisitAPI](https://github.com/TricolourSky/VisitAPI) release package ships the same exe in its root, so if you installed that you already have it
-2. Drop it in your EFT root, next to `EscapeFromTarkov.exe`, and run it
-3. Your browser opens — that is the editor
+1. The [VisitAPI](https://github.com/TricolourSky/VisitAPI/releases) download already includes the editor, so you may have it. If you only want the editor, get it from [Releases](../../releases).
+2. Put `VisitAPI.Editor.exe` in your SPT root folder, next to `EscapeFromTarkov.exe`, and double-click it.
+3. Click **Content pack** in the top bar and pick a pack, or choose **+ New content pack…**.
 
-Anywhere else works too; it asks for the folder once, then remembers.
+It needs the [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0). SPT doesn't include it; if it's missing, double-clicking the editor brings up a download prompt.
 
-**Requires the .NET 10 + ASP.NET Core 10 runtime** — if you have SPT, you already have both.
-It binds `127.0.0.1` only and every request needs a per-run token, so nothing is exposed to your network.
-
-Editor 1.3.7 pairs with VisitAPI 1.3.7; older frameworks still open, but their help text and validation rules are the newer ones.
+The editor opens in its own window using the WebView2 runtime that comes with Windows, and falls back to your browser without it. To always use the browser, start it with `--browser`. It runs only on your own machine (`127.0.0.1`) and quits when you close the window.
 
 ## Where things live
 
 | | |
 |---|---|
-| Scripts | `<EFT>\BepInEx\config\VisitAPI\*.dlg` |
-| Backgrounds · audio | `…\VisitAPI\backgrounds\` · `…\VisitAPI\audio\` |
-| Quests | a VisitAPI **quest library** (the release zips call it a content pack — same thing): `<EFT>\SPT_Runtime\user\mods\VisitAPI-Server\packs\<pack>\` with `quests\`, `locales\`, `images\banners\`, `images\icons\` (and `zones\`, read for picking); one pack is one folder, and a new library is created as one. Any other mod's `db\quests\` + `db\locales\` works too — you choose which |
-| Bot outfits · trader stock | any mod's `db\` (the WTT layout) |
+| Scripts, quests, pictures, sounds | all inside the content pack: `SPT_Runtime\user\mods\VisitAPI-Server\packs\<pack name>\`. See the [VisitAPI README](https://github.com/TricolourSky/VisitAPI#what-a-content-pack-looks-like) for what each folder holds |
+| Bot outfits, trader stock | the `db\` folder of the mod you pick |
+| The editor's settings, logs and backups | `%LOCALAPPDATA%\VisitAPI Editor\` |
 
-One thing worth knowing: **SPT will not load quests from an arbitrary folder on its own.** They have to
-live under a mod that reads them. VisitAPI-Server reads every pack in its `packs\` folder; the editor
-scans your mods on start-up and lets you pick.
-
-A backup is kept before every overwrite (in `visitapi-editor-backups` next to the editor, one previous version per file), and saving never reformats your file, eats your comments,
-or flattens your blank lines. Values you did not touch, fields the editor does not know and the file's
-own style come back byte for byte.
-
-## Build from source
-
-```powershell
-.\build.ps1              # produces publish\VisitAPI.Editor.exe
-```
-
-Requires the [.NET 10 SDK](https://dotnet.microsoft.com/download). Output is a single-file,
-framework-dependent exe.
-
-Four pieces under `src\`:
-
-| | |
-|---|---|
-| `VisitAPI.Dlg` | `.dlg` parsing and writing (netstandard2.0) |
-| `VisitAPI.Packs` | what counts as a content pack: folder layout, image routes, version requirements |
-| `VisitAPI.Quests` | everything that touches files on disk: quests, packs, bot outfits, trader stock, their validators |
-| `VisitAPI.Server` | the local web server and the UI, embedded into the exe |
-
-`VisitAPI.Dlg` and `VisitAPI.Packs` are **shared with the game plugin**: the [VisitAPI](https://github.com/TricolourSky/VisitAPI)
-repository compiles them in from source and expects this repository checked out next to it in a folder
-named `VisitAPI Editor`. They are the single definition of what a script or a pack means, so a change
-there is a change to the game — rebuild both sides.
+- Restart the SPT server, then the game, to see your changes.
+- Saving a script only changes the lines you edited; comments, blank lines and layout stay as they are. Translation files (`.loc`) are rewritten as a whole, so don't add comments to them by hand.
+- You can also save quests under another mod, but SPT doesn't read quest files on its own, so that mod has to load them. VisitAPI only reads the content packs in its own `packs\` folder.
 
 ## License
 
 [MIT](LICENSE) · © 2026 TricolourSky
+
+The fonts and components inside the editor have their own licenses, see [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
