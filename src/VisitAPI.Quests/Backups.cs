@@ -1,37 +1,54 @@
+using VisitAPI.Script;
+
 namespace VisitAPI.Quests;
 
-/// <summary>
-/// 覆盖 / 删除前留的那一份备份放在哪（SORA 10-26：别在模组文件夹里留一堆 .bak，备份到程序里）。
-/// 统一收进编辑器 exe 旁边的 <c>visitapi-editor-backups\</c>，按原文件的完整路径分层、盘符当第一层：
-/// <c>D:\SPT\…\quests\a.json</c> 的备份是 <c>visitapi-editor-backups\D\SPT\…\quests\a.json.bak</c>，
-/// 两个模组里同名的 assort.json 不会撞。规矩没变：每个文件只留上一版，还原＝和现役对调（见 BackupApi）。
-///
-/// ⚠️ 不能再借 <c>File.Replace</c> 的第三个参数顺手留备份：备份和原文件不在同一个盘时，它会把备份直接删掉
-/// （编辑器在 C 盘、模组在 D 盘就是这样）。所以一律先 <see cref="Put"/> 写好备份，再替换原文件（见 FileBatch）。
-/// </summary>
+/// 覆盖 / 删除前留的那一份备份放在哪：编辑器数据文件夹的 backups\（启动时设 Root），按原文件完整路径分层、盘符当第一层
+/// （D:\SPT\…\quests\a.json → backups\D\SPT\…\quests\a.json.bak，两个模组同名的 assort.json 不撞）；每个文件只留上一版，还原 = 和现役对调（见 BackupApi）。
+/// ⚠️ 别借 File.Replace 的第三个参数留备份：备份和原文件不在同一个盘时它会把备份删掉；一律先 Put 写好备份再替换原文件（见 FileBatch）。
 public static class Backups
 {
-    /// <summary>备份根。测试脚本用环境变量 VISITAPI_EDITOR_BACKUPS 把它关进 FakeEFT（见 Program.Main）。</summary>
+    /// 备份根：编辑器启动时设成数据文件夹的 backups\（测试用环境变量 VISITAPI_EDITOR_BACKUPS 关进 FakeEFT，见 Program.CheckBackupRoot）；
+    /// 默认值（exe 旁）只给直接用这个库的 rt.exe / CompatibilityProbe。
     public static string Root { get; set; } = Path.Combine(AppContext.BaseDirectory, "visitapi-editor-backups");
 
-    /// <summary>某个目录在备份根下对应的目录：<c>D:\</c> → <c>D</c>，<c>\\server\share</c> → <c>server_share</c>。</summary>
-    public static string DirOf(string dir)
+    /// 某个目录在备份根下对应的目录：D:\ → D，\\server\share → server_share。
+    public static string DirOf(string dir) => Path.Combine(Root, Layer(dir));
+
+    /// 一个目录按完整路径分层成相对路径：盘符一层 + 路径照抄、去掉末尾的 \（D:\SPT5.0 → D\SPT5.0，\\server\share\x → server_share\x）；编辑器的数据文件夹也按它分。
+    public static string Layer(string dir)
     {
-        var full = Path.GetFullPath(dir);
+        var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(dir));
         var drive = Path.GetPathRoot(full) ?? "";
         var head = string.Join("_", drive.Split(['\\', '/', ':'], StringSplitOptions.RemoveEmptyEntries));
-        return Path.Combine(Root, head, full[drive.Length..].TrimStart('\\', '/'));
+        return Path.Combine(head, full[drive.Length..].TrimStart('\\', '/'));
     }
 
-    /// <summary>一个文件的备份放在哪。</summary>
+    /// 一个文件的备份放在哪。
     public static string Of(string live)
     {
         var full = Path.GetFullPath(live);
         return Path.Combine(DirOf(Path.GetDirectoryName(full)!), Path.GetFileName(full) + ".bak");
     }
 
-    /// <summary>把旧内容写成 <paramref name="live"/> 的备份：先写 .tmp 再顶上，写一半断电不会留下半截备份。
-    /// 写不进去就抛、并点名是备份那一头——宁可这次不存，也不能悄悄丢掉上一版。</summary>
+    /// 一份剧本这一捆的成员（.dlg 和它的各 .loc 一起备份、一起还原），回现役路径：.dlg、现役有的 .loc、现役没了但还有 .loc.bak 的语言。
+    /// 认 .loc 的规矩同 ScriptFiles.LocLang；存盘轮换（TextFile.WriteScript）和还原页（BackupApi）都按这一捆算。
+    public static List<string> ScriptMembers(string dlgPath)
+    {
+        var full = Path.GetFullPath(dlgPath);
+        var stem = Path.GetFileNameWithoutExtension(full);
+        var members = ScriptFiles.Bundle(full);
+        var bakDir = DirOf(Path.GetDirectoryName(full)!);
+        if (!Directory.Exists(bakDir)) return members;
+        foreach (var bak in Directory.GetFiles(bakDir, stem + ".*.loc.bak").OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
+        {
+            var name = Path.GetFileName(bak)[..^4];   // 去掉 .bak
+            var live = Path.Combine(Path.GetDirectoryName(full)!, name);
+            if (ScriptFiles.LocLang(name, stem) != null && !members.Contains(live, StringComparer.OrdinalIgnoreCase)) members.Add(live);
+        }
+        return members;
+    }
+
+    /// 把旧内容写成 live 的备份：先写 .tmp 再顶上（断电不留半截）；写不进去就抛、点名是备份那一头（宁可这次不存，也不悄悄丢掉上一版）。
     public static void Put(string live, byte[] bytes)
     {
         var bak = Of(live);
@@ -49,8 +66,7 @@ public static class Backups
         finally { if (File.Exists(temp)) File.Delete(temp); }
     }
 
-    /// <summary>老版本留在文件旁边的 <c>*<paramref name="suffix"/></c> 搬进备份根（SORA 10-26 定：自动搬；备份根里已经有同名的就不动）。
-    /// 搬不动的（被占用、没权限）跳过，下次启动再试。</summary>
+    /// 文件旁边留着的 *suffix（旧版编辑器放在模组文件夹里的备份）搬进备份根；备份根里已有同名的不动，搬不动的（占用、没权限）跳过、下次启动再试。
     public static void Adopt(string dir, string suffix)
     {
         try

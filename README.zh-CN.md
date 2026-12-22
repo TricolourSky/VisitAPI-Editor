@@ -53,6 +53,27 @@
 - 保存剧本时只改你动过的那几行，注释、空行和排版都留着。译文文件（`.loc`）由编辑器整份重写，别在里面手写注释。
 - 任务也能存到别的模组下面，但 SPT 不会自己去读任务文件，得由那个模组来加载。VisitAPI 只读自己 `packs\` 里的内容包。
 
+## 从源码构建
+
+要 [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 和 [Node.js](https://nodejs.org/) 22.12 以上。
+
+编译剧本的源码在 VisitAPI 仓库里，编辑器直接用那一份。所以两个仓库要并排放，VisitAPI 那个文件夹取名 `VisitAPI 5.0`：
+
+```powershell
+git clone https://github.com/TricolourSky/VisitAPI "VisitAPI 5.0"
+git clone https://github.com/TricolourSky/VisitAPI-Editor
+cd VisitAPI-Editor
+.\build.ps1        # 产出 publish\VisitAPI.Editor.exe
+```
+
+| `src\` 里 | 是什么 |
+|---|---|
+| `VisitAPI.Web` | 界面（Svelte），编好以后嵌进 exe |
+| `VisitAPI.Server` | 窗口和本机网页服务器，exe 从这里产出 |
+| `VisitAPI.Script` | 剧本的读写和编译，用的是 VisitAPI 仓库的 `Compiler\` 和 `tools\DlgConvert\` |
+| `VisitAPI.Quests` | 任务、BOT 服装、商人货架和备份的读写与校验 |
+| `VisitAPI.Packs` | 什么算一个内容包，包里的文件夹怎么放 |
+
 ## 许可
 
 [MIT](LICENSE) · © 2026 TricolourSky

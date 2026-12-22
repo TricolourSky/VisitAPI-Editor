@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-CN" data-skin="azure">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VisitAPI Editor</title>
+<link rel="icon" href="/ui/favicon.ico">
+<!--TOKEN-->
+<script>
+  (function(){ var p = window.PREFS || {}, h = document.documentElement;
+    h.dataset.skin = p['next.skin'] === 'crimson' ? 'crimson' : 'azure';
+    h.lang = p.lang === 'en' ? 'en' : 'zh-CN'; })();
+</script>
+</head>
+<body>
+<div id="app"></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

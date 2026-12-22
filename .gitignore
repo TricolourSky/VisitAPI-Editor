@@ -6,9 +6,13 @@
 # ── 构建产物 ──
 bin/
 obj/
-dist/
-# 近几版的发布输出（dist/ 是老目录，两个并存的账记在 Memory 第 8 节）
+# 发布输出（build.ps1 每次删干净重出，里面只有一个 exe；以前的老目录 dist/ 已经不用了）
 publish/
+# 新界面（src\VisitAPI.Web）的开发工具，npm install 装回来；裁好的字体在 src\VisitAPI.Web\src\fonts 里，要进仓库
+node_modules/
+# 新界面的编译产物：build.ps1（npm run build）每次重新生成到 wwwroot 再嵌进 exe，源码在 src\VisitAPI.Web
+src/VisitAPI.Server/wwwroot/next.*
+src/VisitAPI.Server/wwwroot/next-*
 *.user
 *.suo
 .vs/
@@ -29,39 +33,14 @@ Dev_Note.MD
 Memory.MD.bak-*
 # 审查草稿等工作文件（同插件仓库的 .work 惯例）
 .work/
-# 作者自己的剧情大纲，放在 docs 里只是顺手，不是项目文档，不上传
-docs/SORA与Abyss*
+# 挪走的旧代码、改前留档（_removed\）：只留本机，不进仓库
+_removed/
 # 测试脚本与内部文档只留本机：SORA 08-30 已把 tests/ 与 docs/ 从 GitHub 删掉，公开仓库只放源码
+# （整个目录都不进，里面跑测试生成的东西、作者自己的剧情大纲就不用再一条条列了）
 tests/
 docs/
-
-# ── 作者的分镜 / 生成图输出 ──
-# output/ 里是 SORA 自己的生成图与制作记录，不是项目文件，不上传（09-23 定）
-output/
 
 # ── 头像原图 ──
 # 程序里用的是 wwwroot/author.jpg（320px，33KB，随源码发布）。
 # 根目录这张是它的 992KB 原图，构建用不到，不进仓库。
 SORA.png
-
-# ── 测试跑出来的东西 ──
-# tests/ 里只该有脚本和那份很小的 FakeEFT / dbsnap / dlgsnap 夹具，跑一次生成的都不进仓库。
-# test-noplugin 每次从零搭的"裸机"
-tests/BareEFT/
-# test-empty 每次从零搭的空任务库
-tests/EmptyDb/
-# 实验用的假模组目录（test-bots / test-tour 等在这儿建，本该 finally 清掉；漏了也别进仓库）
-tests/FakeEFT/labs/
-# 指向真 SPT 数据库的目录联接（几百 MB，git 会跟着联接爬进去）
-tests/FakeEFT/SPT_Runtime/SPT_Data/database/
-# 探针写回结果用的文件
-tests/FakeEFT/BepInEx/config/VisitAPI/_probe.dlg
-# test-ack 会把编译好的编辑器拷进假游戏目录，测"exe 自己找得到游戏根"
-tests/FakeEFT/editor/
-tests/*.log
-tests/*.png
-
-# ── 界面原型留档 ──
-# mockups/ 里的 *.built.html 每个约 5MB，内嵌了游戏截图与角色美术；
-# bg/ 同理。这些是第三方美术资源，不随源码发布。
-mockups/

@@ -1,0 +1,17 @@
+{
+  "name": "visitapi-editor-web",
+  "private": true,
+  "type": "module",
+  "description": "The editor's UI (Svelte). Built into ../VisitAPI.Server/wwwroot as next.html / next.js / next.css + fonts, served at /ui/next.html (/ redirects there).",
+  "scripts": {
+    "build": "vite build",
+    "check": "node scripts/check.mjs",
+    "fonts": "node scripts/fonts.mjs"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "7.3.1",
+    "subset-font": "2.9.0",
+    "svelte": "5.57.2",
+    "vite": "8.3.5"
+  }
+}

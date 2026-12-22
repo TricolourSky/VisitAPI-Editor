@@ -4,26 +4,18 @@ using System.Text.Json.Nodes;
 namespace VisitAPI.Quests;
 
 public sealed record NamedId(string Id, string Zh, string En);
-/// <summary>藏身处设备：<c>Type</c> 就是任务条件 HideoutArea 的 areaType 号，<c>Max</c> 是它的最高等级（0 = 不知道，不查）。</summary>
+/// 藏身处设备：Type 就是任务条件 HideoutArea 的 areaType 号，Max 是它的最高等级（0 = 不知道，不查）。
 public sealed record AreaRow(int Type, string Zh, string En, int Max);
-/// <summary>一张图的撤离点：<c>Map</c> 是短 Id（任务条件 Location.target 填的，如 bigmap / Interchange），<c>Id</c> 是 _Id（和 Maps() 对得上），
-/// <c>Exits</c> 的 Name 就是 ExitName.exitName 填的值，中英名走全局文案（键就是撤离点名，没有就照抄）。</summary>
+/// 一张图的撤离点：Map 是短 Id（任务条件 Location.target 填的，如 bigmap / Interchange），Id 是 _Id（和 Maps() 对得上），
+/// Exits 的 Name 就是 ExitName.exitName 填的值，中英名走全局文案（键就是撤离点名，没有就照抄）。
 public sealed record ExitRow(string Name, string Zh, string En);
 public sealed record MapExits(string Map, string Id, List<ExitRow> Exits);
 public sealed record ItemRow(string Id, string Cat, string Zh, string En, int Price);
-/// <param name="Icon">
-/// 分类图标，形如 <c>/files/handbook/icon_ammo_boxes.png</c>，对应
-/// <c>SPT_Data\images\handbook\</c> 下的真文件（87 个分类全覆盖）。
-/// **货架预览里画的就是它** —— SPT 没有单件物品的图标，只有分类这一级有。
-/// </param>
+/// 一个物品分类；Icon 是分类图标的文件名（如 icon_ammo_boxes.png，在 SPT_Data\images\handbook\ 下）。
+/// 货架预览画的就是它：SPT 没有单件物品的图标，只有分类这一级有。
 public sealed record CatRow(string Id, string Parent, string Zh, string En, string Icon);
 
-/// <summary>
-/// 只读 SPT_Data。作者不该被迫去背 <c>5449016a4bdc2d6f028b456f</c> 这种 id ——
-/// 商人、地图、物品的清单全从游戏自带的数据里读，编辑器里能选的，游戏里就一定认。
-///
-/// 加载一次缓存住：地图那几个 base.json 单个能上几十 MB，反复读会卡。
-/// </summary>
+/// 只读 SPT_Data：商人、地图、物品的清单全从游戏自带的数据里读（作者不用背 24 位 id，编辑器里能选的游戏里就一定认）；加载一次缓存住。
 public sealed class SptData
 {
     readonly string _db;
@@ -39,9 +31,13 @@ public sealed class SptData
     Dictionary<string, string>? _zh, _en;
     HashSet<string>? _questIds;
     string? _revision;
+    long? _listedAt;
 
+    /// 盘上变了就把内部的表清掉重读；3 秒内刚列过目录就不再列（货架页每张分类图标、头像都走这里，一张图列一遍 387 个文件太慢）。
     public void Refresh()
     {
+        if (_listedAt is { } t && Environment.TickCount64 - t < 3000) return;
+        _listedAt = Environment.TickCount64;
         var files = Ok ? Directory.GetFiles(_db, "*.json", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint }) : [];
         var revision = _db + ReadOnlyJson.Revision(files);
         if (_revision == revision) return;
@@ -50,8 +46,7 @@ public sealed class SptData
         _botTypes = null; _zh = _en = null; _questIds = null; _appear = null; _byTpl = null; _iconOf = null;
     }
 
-    /// <summary>原版任务的 id（<c>templates\quests.json</c> 的顶层键，只读键不物化整棵树）。
-    /// 校验「前置指向的任务不存在」要拿它兜底：作者的任务接在原版任务后面是最常见的写法，原来一律报 err（2026-09-08 审查）。</summary>
+    /// 原版任务的 id（templates\quests.json 的顶层键，只读键不物化整棵树）；校验「前置指向的任务不存在」拿它兜底（接在原版任务后面是最常见的写法）。
     public IReadOnlySet<string>? QuestIds() => _questIds ??= LoadQuestIds();
     HashSet<string>? LoadQuestIds()
     {
@@ -67,11 +62,7 @@ public sealed class SptData
         return set;
     }
 
-    /// <summary>
-    /// SPT 认识的 bot 类型 ＝ <c>bots\types</c> 下的文件名，**全小写**。
-    /// WTT 拿配置的文件名直接查这张表，名字对不上只会 log 一句然后跳过，
-    /// 所以编辑器必须能照着它拦下拼错的名字。
-    /// </summary>
+    /// SPT 认识的 bot 类型 = bots\types 下的文件名（全小写）；WTT 拿配置的文件名直接查这张表、对不上只 log 一句就跳过，编辑器照它拦拼错的名字。
     public List<string> BotTypes() => _botTypes ??= LoadBotTypes();
     List<string> LoadBotTypes()
     {
@@ -84,17 +75,8 @@ public sealed class SptData
 
     Dictionary<string, JsonNode?>? _appear;
 
-    /// <summary>
-    /// 某个 bot 类型的**原版** appearance（默认服装池）。
-    ///
-    /// 「恢复默认」就是把这份原样写回去 —— <b>编辑器不用自己另存一份原池</b>，
-    /// SPT 的 <c>bots\types\&lt;类型&gt;.json</c> 本来就是正本。
-    /// 实测：<c>assault.json</c> 0.27MB，里面 <c>appearance</c> 是 body 13 / feet 11 / hands 10 /
-    /// head 5 / voice 6，和模组 <c>CustomBotLoadouts</c> 里那份**逐项一致**。
-    ///
-    /// 57 个类型全读一遍要十几 MB，所以**用到哪个读哪个**并缓存；
-    /// 吐出去的是副本，免得调用方改坏缓存里那份。
-    /// </summary>
+    /// 某个 bot 类型的原版 appearance（默认服装池）：「恢复默认」就是把这份原样写回去，SPT 的 bots\types\<类型>.json 本来就是正本，编辑器不另存。
+    /// 用到哪个读哪个并缓存（全读一遍要十几 MB）；吐出去的是副本，免得调用方改坏缓存。
     public JsonNode? BotAppearance(string type)
     {
         _appear ??= new Dictionary<string, JsonNode?>(StringComparer.OrdinalIgnoreCase);
@@ -113,7 +95,7 @@ public sealed class SptData
         catch { return null; }
     }
 
-    /// <summary>这台 SPT 认识哪些语言（<c>locales\global\*.json</c> 的文件名，如 ch / en / ru）。模组 db\locales 里不在这张表上的文件 SPT 一律报错。</summary>
+    /// 这台 SPT 认识哪些语言（locales\global\*.json 的文件名，如 ch / en / ru）；模组 db\locales 里不在这张表上的文件 SPT 一律报错。
     public HashSet<string> GlobalLangs()
     {
         var dir = Path.Combine(_db, "locales", "global");
@@ -122,26 +104,12 @@ public sealed class SptData
         return set;
     }
 
-    /// <summary>全局文案：物品名、地图名都在里面。键形如 <c>"&lt;id&gt; Name"</c>。</summary>
+    /// 全局文案（物品名、地图名都在里面，键形如 "<id> Name"）；坏文件当空表（一份写坏的 global\ch.json 不该让 /api/quests 整个 500，读法见 ReadOnlyJson.Locale）。
     Dictionary<string, string> Loc(string lang)
     {
         var cached = lang == "ch" ? _zh : _en;
         if (cached != null) return cached;
-        var d = new Dictionary<string, string>(StringComparer.Ordinal);
-        var p = Path.Combine(_db, "locales", "global", lang + ".json");
-        if (File.Exists(p))
-        {
-            // 用 JsonDocument 而不是 JsonObject：这些文件里有只差大小写的重复键，
-            // 往字典里塞会撞车，JsonObject 会直接抛。TryAdd 保留先出现的那个。
-            // 坏文件当空表：一份写坏的 global\ch.json 不该让 /api/quests 整个 500（2026-09-08 审查）
-            try
-            {
-                using var doc = JsonDocument.Parse(JsonBytes.Read(p));
-                foreach (var e in doc.RootElement.EnumerateObject())
-                    if (e.Value.ValueKind == JsonValueKind.String) d.TryAdd(e.Name, e.Value.GetString()!);
-            }
-            catch { }
-        }
+        var d = ReadOnlyJson.Locale(Path.Combine(_db, "locales", "global", lang + ".json"));
         if (lang == "ch") _zh = d; else _en = d;
         return d;
     }
@@ -156,20 +124,29 @@ public sealed class SptData
         var list = new List<NamedId>();
         if (!Directory.Exists(dir)) return list;
         foreach (var d in Directory.GetDirectories(dir))
+            if (ReadTrader(d) is { } t) list.Add(t);
+        return list.OrderBy(x => x.En, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// 一个商人的 base.json → 名字表的一行。整个包在 try 里、取字段走 ReadOnlyJson.Str：文件坏了、不是对象、_id 不是字符串，都只跳过这一个商人；
+    /// nickname 不是字符串当没写；没写 _id 拿文件夹名，写了却读不出字（数字、null）= 不知道它是谁，不加空 id 那一行。
+    NamedId? ReadTrader(string d)
+    {
+        var p = Path.Combine(d, "base.json");
+        if (!File.Exists(p)) return null;
+        try
         {
-            var p = Path.Combine(d, "base.json");
-            if (!File.Exists(p)) continue;
-            JsonDocument doc;
-            try { doc = JsonDocument.Parse(JsonBytes.Read(p)); } catch { continue; }   // 一个商人的 base.json 坏了，跳过它别拖垮全表
-            using var _ = doc;
+            using var doc = JsonDocument.Parse(JsonBytes.Read(p));
             var r = doc.RootElement;
-            var id = r.TryGetProperty("_id", out var i) ? i.GetString() ?? "" : Path.GetFileName(d);
-            var nick = r.TryGetProperty("nickname", out var n) ? n.GetString() ?? "" : "";
+            if (r.ValueKind != JsonValueKind.Object) return null;
+            var id = r.TryGetProperty("_id", out _) ? ReadOnlyJson.Str(r, "_id") : Path.GetFileName(d);
+            if (id.Length == 0) return null;
+            var nick = ReadOnlyJson.Str(r, "nickname");
             var zh = Loc("ch").GetValueOrDefault(id + " Nickname", nick);
             var en = Loc("en").GetValueOrDefault(id + " Nickname", nick);
-            list.Add(new NamedId(id, zh.Length > 0 ? zh : nick, en.Length > 0 ? en : nick));
+            return new NamedId(id, zh.Length > 0 ? zh : nick, en.Length > 0 ? en : nick);
         }
-        return list.OrderBy(x => x.En, StringComparer.OrdinalIgnoreCase).ToList();
+        catch { return null; }   // 一个商人的 base.json 坏了，跳过它别拖垮全表
     }
 
     public List<NamedId> Maps() => _maps ??= LoadMaps();
@@ -180,7 +157,7 @@ public sealed class SptData
         if (!Directory.Exists(dir)) return list;
         foreach (var d in Directory.GetDirectories(dir).OrderBy(x => x))
         {
-            var (id, enabled) = PeekLocation(Path.Combine(d, "base.json"));
+            var id = PeekLocation(Path.Combine(d, "base.json"));
             if (id.Length == 0) continue;
             var zh = Name(id);
             if (zh.Length == 0) continue;                    // 没有本地化名字的多是开发用图，别摆给作者看
@@ -191,7 +168,7 @@ public sealed class SptData
         return list;
     }
 
-    /// <summary>后缀也得分语言 —— 英文名后面挂个「（白天）」是穿帮的。</summary>
+    /// 后缀也分语言（英文名后面挂个「（白天）」会穿帮）。
     static (string Zh, string En) Suffix(string dirName) => dirName switch
     {
         "factory4_day" => ("（白天）", " (day)"),
@@ -200,8 +177,8 @@ public sealed class SptData
         _ => ("", ""),
     };
 
-    /// <summary>藏身处设备表。名字以全局文案 <c>hideout_area_&lt;n&gt;_name</c> 为准（圣诞树这种季节设备 areas.json 里没有、文案里有），
-    /// 最高等级取 <c>hideout\areas.json</c> 的 stages 键。任务条件 HideoutArea 的 areaType 填的就是这个号（原版 Cheer Up：21；1.1 用了 7 次）。</summary>
+    /// 藏身处设备表：名字以全局文案 hideout_area_<n>_name 为准（圣诞树这种季节设备 areas.json 里没有、文案里有），最高等级取 hideout\areas.json 的 stages 键；
+    /// 任务条件 HideoutArea 的 areaType 填的就是这个号。
     public List<AreaRow> Areas() => _areas ??= LoadAreas();
     List<AreaRow> LoadAreas()
     {
@@ -225,7 +202,7 @@ public sealed class SptData
         return list.OrderBy(x => x.Type).ToList();
     }
 
-    /// <summary>各图撤离点（「幸存撤离」目标限定地图 / 指定撤离点用）。只列 Maps() 摆出来的那些图；base.json 整份解析一次缓存住。</summary>
+    /// 各图撤离点（「幸存撤离」目标限定地图 / 指定撤离点用）：只列 Maps() 摆出来的那些图，base.json 整份解析一次缓存住。
     public List<MapExits> Exits() => _exits ??= LoadExits();
     List<MapExits> LoadExits()
     {
@@ -252,48 +229,38 @@ public sealed class SptData
         return list;
     }
 
-    /// <summary>整读的上限，纯粹防将来 SPT 把 base.json 撑大。实测目前最大 322KB。</summary>
+    /// 整读的上限，防将来 SPT 把 base.json 撑大（目前最大约 322KB）。
     const int MaxPeek = 8 * 1024 * 1024;
 
-    /// <summary>
-    /// 从地图的 base.json 里挖 _Id 和 Enabled。
-    ///
-    /// **别只读文件开头。** 第一版读前 256KB，结果塔科夫街区的 _Id 在第 307853 字节，
-    /// 整张图就从地图列表里静默消失了 —— 界面上不报错，只是"少了一张图"，这种最难查。
-    /// </summary>
-    static (string Id, bool Enabled) PeekLocation(string path)
+    /// 从地图的 base.json 里挖 _Id。⚠️ 别只读文件开头：街区的 _Id 在 30 万字节之后，只读前 256KB 整张图会从地图列表里静默消失。
+    static string PeekLocation(string path)
     {
-        if (!File.Exists(path)) return ("", false);
+        if (!File.Exists(path)) return "";
         using var fs = File.OpenRead(path);
         var take = (int)Math.Min(fs.Length, MaxPeek);
         var buf = new byte[take];
         var n = fs.ReadAtLeast(buf, take, throwOnEndOfStream: false);
         var text = System.Text.Encoding.UTF8.GetString(buf, 0, n);
         var id = System.Text.RegularExpressions.Regex.Match(text, "\"_Id\"\\s*:\\s*\"([^\"]+)\"");
-        var en = System.Text.RegularExpressions.Regex.Match(text, "\"Enabled\"\\s*:\\s*(true|false)");
-        return (id.Success ? id.Groups[1].Value : "", en.Success && en.Groups[1].Value == "true");
+        return id.Success ? id.Groups[1].Value : "";
     }
 
     Dictionary<string, ItemRow>? _byTpl;
     Dictionary<string, string>? _iconOf;
 
-    /// <summary>tpl → handbook 里那一条（中英名 + 分类 + 参考价）。</summary>
+    /// tpl → handbook 里那一条（中英名 + 分类 + 参考价）。
     public ItemRow? ItemOf(string tpl)
     {
         if (_byTpl == null)
         {
             _byTpl = new Dictionary<string, ItemRow>(StringComparer.OrdinalIgnoreCase);
-            // ⚠️ 手写循环不用 ToDictionary：handbook 里出现过重复 id，ToDictionary 会直接抛，
-            //    500 一冒就把本该给用户的人话顶掉了（任务那边踩过同一个坑）
+            // ⚠️ 手写循环不用 ToDictionary：handbook 里出现过重复 id，ToDictionary 会直接抛（500 会把本该给作者的人话顶掉）
             foreach (var i in Handbook().Items) _byTpl[i.Id] = i;
         }
         return _byTpl.GetValueOrDefault(tpl);
     }
 
-    /// <summary>
-    /// tpl → **它所属分类**的图标文件名（如 <c>icon_ammo_boxes.png</c>）。
-    /// SPT 没有单件物品的图标，只有分类这一级有，所以货架预览只能画到分类粒度。
-    /// </summary>
+    /// tpl → 它所属分类的图标文件名（如 icon_ammo_boxes.png）；SPT 没有单件物品的图标，货架预览只能画到分类粒度。
     public string IconOf(string tpl)
     {
         if (_iconOf == null)
@@ -308,10 +275,7 @@ public sealed class SptData
         return _iconOf.GetValueOrDefault(tpl, "");
     }
 
-    /// <summary>
-    /// 分类图标的真实路径。**只收裸文件名**，路径服务端自己拼 ——
-    /// 外面传进来的东西一律当文件名用，带目录分隔符或 <c>..</c> 直接拒。
-    /// </summary>
+    /// 分类图标的真实路径。⚠️ 只收裸文件名、路径由服务端自己拼（带分隔符或 .. 的直接拒）。
     public string? IconPath(string name)
     {
         if (!SafeName.Ok(name) || !name.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) return null;
@@ -319,11 +283,7 @@ public sealed class SptData
         return File.Exists(p) ? p : null;
     }
 
-    /// <summary>
-    /// SPT 自带商人头像的真实路径（<c>images\trader\avatar\&lt;商人id&gt;.png</c>，一共 12 张）。
-    /// id 是拿来拼文件名的，所以**只认十六进制/字母数字**，别的一律拒。
-    /// 自定义商人不在这 12 张里，返回 null，界面自己退回剪影。
-    /// </summary>
+    /// SPT 自带商人头像的真实路径（images\trader\avatar\<商人id>.png）；id 是拿来拼文件名的，只认字母数字。自定义商人没有，回 null，界面退回剪影。
     public string? TraderAvatar(string id)
     {
         if (id.Length == 0 || id.Length > 32 || !id.All(char.IsAsciiLetterOrDigit)) return null;
@@ -346,30 +306,28 @@ public sealed class SptData
         if (hb != null)
         {
             using var doc = hb;
-            var r = doc.RootElement;
-            if (r.TryGetProperty("Categories", out var cs))
-                foreach (var c in cs.EnumerateArray())
-                {
-                    var id = Prop(c, "Id");
-                    // 分类名的键就是分类 id 本身，不带 " Name" 后缀
-                    // Icon 存的是 /files/handbook/xxx.png，只留文件名 —— 路径由服务端自己拼，
-                    // 免得这串东西被当成可以随便读盘的入口
-                    cats.Add(new CatRow(id, Prop(c, "ParentId"),
-                        Loc("ch").GetValueOrDefault(id, ""), Loc("en").GetValueOrDefault(id, ""),
-                        Path.GetFileName(Prop(c, "Icon"))));
-                }
-            if (r.TryGetProperty("Items", out var its))
-                foreach (var it in its.EnumerateArray())
-                {
-                    var id = Prop(it, "Id");
-                    items.Add(new ItemRow(id, Prop(it, "ParentId"), Name(id), NameEn(id),
-                        it.TryGetProperty("Price", out var pr) && pr.TryGetInt32(out var v) ? v : 0));
-                }
+            // 分类 / 物品不是数组、数组里混了不是对象的、价格不是数字：只跳过那一项、不加空行（别让脏 handbook 整页 500）
+            foreach (var c in Objects(ReadOnlyJson.Field(doc.RootElement, "Categories")))
+            {
+                var id = ReadOnlyJson.Str(c, "Id");
+                // 分类名的键就是分类 id 本身，不带 " Name" 后缀
+                // Icon 存的是 /files/handbook/xxx.png，只留文件名：路径由服务端自己拼，免得它被当成随便读盘的入口
+                cats.Add(new CatRow(id, ReadOnlyJson.Str(c, "ParentId"),
+                    Loc("ch").GetValueOrDefault(id, ""), Loc("en").GetValueOrDefault(id, ""),
+                    Path.GetFileName(ReadOnlyJson.Str(c, "Icon"))));
+            }
+            foreach (var it in Objects(ReadOnlyJson.Field(doc.RootElement, "Items")))
+            {
+                var id = ReadOnlyJson.Str(it, "Id");
+                var price = ReadOnlyJson.Field(it, "Price") is { ValueKind: JsonValueKind.Number } pr && pr.TryGetInt32(out var v) ? v : 0;
+                items.Add(new ItemRow(id, ReadOnlyJson.Str(it, "ParentId"), Name(id), NameEn(id), price));
+            }
         }
         _cats = cats; _items = items;
         return (cats, items);
     }
 
-    static string Prop(JsonElement e, string k) =>
-        e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+    /// 数组里是对象的那些条目；本身不是数组 = 一条都没有。
+    static IEnumerable<JsonElement> Objects(JsonElement array) =>
+        array.ValueKind == JsonValueKind.Array ? array.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.Object) : [];
 }

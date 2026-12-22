@@ -1,0 +1,62 @@
+import { tt } from '../../lib/i18n.js';
+
+export const pt = tt({
+  zh: {
+    pk_small:'内容包', pk_small_db:'任务库', ml_small:'服装·货架库', pk_none:'还没选',
+    pk_title:'换内容包', pk_sub:'对话 · 章节 · 任务 · 提示窗 一起换',
+    ml_title:'换服装·货架库', ml_sub:'BOT 服装 · 货架 一起换',
+    pk_nq:'任务 {0}', pk_ns:'剧本 {0}', ml_nb:'BOT {0}', ml_na:'货架 {0}', pk_nbad:'{0} 份读不动', pk_empty:'还是空的',
+    pk_cur:'当前', pk_goto:'要换到这个',
+    pk_nodir:'这台机器上没找到 VisitAPI-Server 的 packs\\ 文件夹。',
+    pk_new:'＋ 新建内容包…', pk_new_d:'在 packs\\ 下面建一个文件夹',
+    pk_f_name:'新包的名字（就是文件夹名）', pk_f_go:'建好并换过去', pk_f_no:'算了',
+    pk_f_note:'会建好 pack.json 和 scripts、quests、locales 这些文件夹。名字发出去以后别改：加话剧本和提示窗的 id 是按它算的。',
+    pk_bad_empty:'名字不能是空的。',
+    pk_bad_char:'名字里不能有 \\ / : * ? " < > | 这几个字。',
+    pk_bad_dots:'名字不能是 . 或 ..，也不能以 . 结尾。',
+    pk_bad_reserved:'「{0}」是 Windows 保留的名字（CON、PRN、AUX、NUL、COM1～9、LPT1～9，不分大小写、带扩展名也算），建不成文件夹，换一个。',
+    pk_bad_exists:'packs\\ 下面已经有「{0}」了（不分大小写）。',
+    pk_w_dlg:'剧本 <b>{0}</b>', pk_w_quest:'任务 · 章节', pk_w_hint:'提示窗', ml_w_cloth:'BOT 服装', ml_w_assort:'货架', pk_and:'、',
+    pk_ask:'{0} 还有没保存的改动，换到 <b>{1}</b> 会把它们丢掉。',
+    pk_askN:'{0} 还有没保存的改动，换到 <b>{1}</b> 会把它们丢掉。',
+    pk_ask_save:'保存再换', pk_ask_drop:'丢掉改动，换过去', pk_ask_no:'先不换',
+    pk_save_fail:'{0} 没存成，所以没有换（原因见刚才的提示）。',
+    /* 任务页的位置页（「别的位置…」进去的那一页）换库之前问的那一句：弹窗里是纯文字，名字不加粗 */
+    pk_root_ask:'{0} 还有没保存的改动。换任务库会把它们丢掉，开着的剧本也会关掉。确定要换吗？',
+    pk_root_askN:'{0} 还有没保存的改动。换任务库会把它们丢掉，开着的剧本也会关掉。确定要换吗？',
+    /* 牌子 / 下拉卡取不到单子（GET /api/packs、/api/mods 失败）：牌子上那两个字、牌子的悬停提示和卡里那一句 */
+    pk_unread:'读不到', pk_load_bad:'没读到这张单子（{0}），原因记在编辑器日志里：「介绍」页最后一行的「打开」。',
+    pk_other:'老布局 db、别的模组下面的包：', ml_other:'不在上面的：', pk_else:'别的位置…', ml_else_d:'（自己指一个模组的 db）',
+    pk_note:'这四页用的是<b>同一个内容包</b>：在这里换，章节、任务、提示窗也跟着换。开着的剧本会先关掉（没存的先问你）；编辑器记得上次用的是哪个包。',
+    ml_note:'服装和货架写在<b>模组自己的 db</b> 里，和内容包是两回事：这里换的只是 BOT 服装、货架这两页。',
+    pk_row_go:'换包'
+  },
+  en: {
+    pk_small:'Content pack', pk_small_db:'Quest library', ml_small:'Outfit & assort library', pk_none:'none yet',
+    pk_title:'Switch content pack', pk_sub:'Dialogue · Chapters · Quests · Hints switch together',
+    ml_title:'Switch outfit & assort library', ml_sub:'Outfits · Assort switch together',
+    pk_nq:'Quests {0}', pk_ns:'Scripts {0}', ml_nb:'Bots {0}', ml_na:'Assorts {0}', pk_nbad:'{0} unreadable', pk_empty:'empty',
+    pk_cur:'current', pk_goto:'switching to this',
+    pk_nodir:'No VisitAPI-Server packs\\ folder was found on this machine.',
+    pk_new:'+ New content pack…', pk_new_d:'makes a folder under packs\\',
+    pk_f_name:'Name of the new pack (its folder name)', pk_f_go:'Create and switch', pk_f_no:'Cancel',
+    pk_f_note:'Creates pack.json and the scripts, quests, locales… folders. Don’t rename it once it’s out: add-on scripts and hint windows take their ids from it.',
+    pk_bad_empty:'The name can’t be empty.',
+    pk_bad_char:'A name can’t contain \\ / : * ? " < > |.',
+    pk_bad_dots:'The name can’t be . or .., or end with a dot.',
+    pk_bad_reserved:'“{0}” is a name Windows reserves (CON, PRN, AUX, NUL, COM1–9, LPT1–9, any case, with or without an extension): it can’t be a folder, pick another.',
+    pk_bad_exists:'packs\\ already has “{0}” (case doesn’t count).',
+    pk_w_dlg:'Script <b>{0}</b>', pk_w_quest:'Quests · Chapters', pk_w_hint:'Hints', ml_w_cloth:'Outfits', ml_w_assort:'Assort', pk_and:', ',
+    pk_ask:'{0} has unsaved changes; switching to <b>{1}</b> throws them away.',
+    pk_askN:'{0} have unsaved changes; switching to <b>{1}</b> throws them away.',
+    pk_ask_save:'Save, then switch', pk_ask_drop:'Discard and switch', pk_ask_no:'Don’t switch',
+    pk_save_fail:'{0} wasn’t saved, so nothing was switched (the message just shown says why).',
+    pk_root_ask:'{0} has unsaved changes. Switching the quest library throws them away and closes the open script. Switch anyway?',
+    pk_root_askN:'{0} have unsaved changes. Switching the quest library throws them away and closes the open script. Switch anyway?',
+    pk_unread:'unreadable', pk_load_bad:'Couldn’t read this list ({0}); the reason is in the editor log — Open on the last row of the About page.',
+    pk_other:'An old-layout db, a pack under another mod: ', ml_other:'Not listed above: ', pk_else:'Elsewhere…', ml_else_d:' (point at a mod’s db yourself)',
+    pk_note:'These four pages share <b>one content pack</b>: switching here switches Chapters, Quests and Hints too. The open script is closed first (you’re asked about unsaved changes); the editor remembers the last pack.',
+    ml_note:'Outfits and assorts live in <b>a mod’s own db</b>, not in a content pack: this switches only the Outfits and Assort pages.',
+    pk_row_go:'Switch'
+  }
+});

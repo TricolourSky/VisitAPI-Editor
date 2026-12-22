@@ -10,14 +10,10 @@
     <RootNamespace>VisitAPI.Quests</RootNamespace>
   </PropertyGroup>
 
-  <!-- 任务和对话之间那根线要读写 .dlg，所以引共享库；解析和回写都只有它一份实现 -->
+  <!-- 任务和对话之间那根线要读写 .dlg：用 VisitAPI.Script（读法链的是 5.0 编译器那一份），和对话页同一套。 -->
+  <!-- 内容包的布局（VisitAPI.Packs\PackLayout.cs）由 VisitAPI.Script 链进来编，这里经这条引用拿到 -->
   <ItemGroup>
-    <ProjectReference Include="..\VisitAPI.Dlg\VisitAPI.Dlg.csproj" />
-  </ItemGroup>
-
-  <!-- 内容包的布局（什么算一个包、图片格怎么映射、版本要求怎么判）：和插件服务端共用同一份源码（它链源码编进去），只有这一处定义 -->
-  <ItemGroup>
-    <Compile Include="..\VisitAPI.Packs\*.cs" LinkBase="Packs" />
+    <ProjectReference Include="..\VisitAPI.Script\VisitAPI.Script.csproj" />
   </ItemGroup>
 
 </Project>

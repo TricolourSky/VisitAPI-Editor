@@ -1,243 +1,332 @@
 using System.Text.Json.Nodes;
+using static VisitAPI.Quests.ReadOnlyJson;   // Str(对象, 键)：取字符串字段，取不到给空串（全项目共用那一份，见 ReadOnlyJson）
 
 namespace VisitAPI.Quests;
 
-/// <summary>一条校验结果。<b>只给码和参数，不给人话</b> —— 人话在界面的中英表里，这样才翻得动。</summary>
+/// 一条校验结果：只给码和参数，人话在界面的中英表里（这样才翻得动）。
 public sealed record Issue(string Level, string QuestId, string Code, string[] Args);
 
-/// <summary>
-/// 校验规则住在服务端，**不在前端重写一遍**。
-/// 上一版原型是 JS 里写的，真代码再抄一份就又是"两个 writer"那种同步债 ——
-/// .dlg 的回写已经因为这个丢过一次数据，不再犯。
-/// </summary>
+/// 任务库校验：规则只住在后台，不在网页里再写一遍（两份会不同步）。
+/// 报出来的先后就是界面列的先后：一条一条任务查（每条里的先后见 CheckQuest），再查剧本里的门、文件，最后查身份和成环。
 public static partial class QuestValidator
 {
-    /// <summary>SPT 的 QuestTypeEnum（反编译 SPTarkov.Server.Core.dll 得到），去掉 Arena 那三个。</summary>
+    /// SPT 的 QuestTypeEnum（反编译 SPTarkov.Server.Core.dll 得到），去掉 Arena 那三个。
     public static readonly string[] Types =
         ["PickUp","Elimination","Discover","Completion","Exploration","Levelling",
          "Experience","Standing","Loyalty","Merchant","Skill","Multi","WeaponAssembly"];
 
-    /// <param name="dlgAccept">.dlg 里被 accept: 挂过的任务 id；null = 没扫到工作区，跟它有关的规则跳过（宁可漏报不误报）</param>
-    /// <param name="dlgComplete">同上，complete:</param>
-    /// <param name="dlgBadIds">.dlg 里引用不到任何任务的 id（文件, id）</param>
-    /// <param name="vanillaQuests">原版任务 id；null = 没有 SPT 数据，「前置不存在」只能降成提示（扫不到 ≠ 不存在）</param>
+    /// 校验整个任务库。dlgAccept = 剧本里会接下任务的地方挂过的任务 id（选项的 accept / 改到「进行中」、触发点的 accept / start、原生对话的接取），
+    /// null = 没扫到工作区、相关规则跳过（宁可漏报不误报）；dlgComplete 同上、会交掉任务的；dlgBadIds = .dlg 里引用不到任何任务的 id（文件, id）；
+    /// vanillaQuests = 原版任务 id（null = 没有 SPT 数据，「前置不存在」降成提示）；siblingQuests = 同一模组别的包里的任务 id → 包名（前置 / startAfter 指过去算找得到，同 id 报 dup_id_pack，不算「和游戏数据重复」）；
+    /// starterIds = 编译器编出来的启动器任务 id（不进任务列表，但前置 / startAfter 指着它算找得到）。
     public static List<Issue> Run(QuestStore quests, LocaleStore loc, IReadOnlySet<string> knownTraders,
                                   IReadOnlySet<string>? dlgAccept = null, IReadOnlySet<string>? dlgComplete = null,
                                   IEnumerable<(string File, string Id)>? dlgBadIds = null, IReadOnlySet<string>? vanillaQuests = null,
                                   IReadOnlyList<AreaRow>? areas = null, IReadOnlyCollection<string>? transitMaps = null,
                                   bool visitApiDb = false, IReadOnlyList<QuestZone>? zones = null, IReadOnlySet<string>? stockZones = null,
                                   IReadOnlySet<string>? dlgTraders = null, IReadOnlyDictionary<string, string>? siblingQuests = null,
-                                  IReadOnlyList<DlgLinks.DlgGate>? dlgGates = null)
+                                  IReadOnlyList<DlgLinks.DlgGate>? dlgGates = null, IEnumerable<string>? starterIds = null)
     {
-        var all = quests.All().ToList();
-        var ids = all.Select(x => x.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var lib = new Lib(quests.All().ToList(), loc, knownTraders, starterIds ?? [])
+        {
+            DlgAccept = dlgAccept, DlgComplete = dlgComplete, Vanilla = vanillaQuests, Areas = areas, TransitMaps = transitMaps,
+            VisitApiDb = visitApiDb, Zones = zones, StockZones = stockZones, DlgTraders = dlgTraders, Siblings = siblingQuests,
+        };
         var out_ = new List<Issue>();
-        var chapters = all.Where(x => Bool(x.Quest["visitapi"] as JsonObject, "chapter")).ToList();
-        var subIds = chapters.SelectMany(x => QuestRefs(Conds(x.Quest, "AvailableForFinish"))).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        // 这条子任务归哪一章（可能被多章引用，都算）
-        IEnumerable<string> chapterOf(string subId) => chapters
+        foreach (var (id, _, q) in lib.All) CheckQuest(lib, id, q, out_);
+        // .dlg 里写错的任务 id：游戏里查不到任何任务，自动门控会顺手把那个选项藏起来（现象是选项莫名其妙不出现）
+        foreach (var (file, id) in (dlgBadIds ?? []).Distinct())
+            out_.Add(new Issue("err", "", "dlg_bad_qid", [file, id]));
+        CheckGates(dlgGates, lib.ById, out_);
+        CheckFiles(quests, loc, lib.All, out_);
+        IdentityAndCycles(lib.All, vanillaQuests, out_);
+        return out_;
+    }
+
+    /// 这次校验的全部材料：调用方给的参数，加上进循环前建好的索引（id → 任务、哪些是章节、章节的子任务）；每条任务的检查都从这里取。
+    sealed class Lib
+    {
+        public readonly List<(string Id, string File, JsonObject Quest)> All;
+        public readonly LocaleStore Loc;
+        public readonly IReadOnlySet<string> KnownTraders;
+        public IReadOnlySet<string>? DlgAccept, DlgComplete, Vanilla, StockZones, DlgTraders;
+        public IReadOnlyList<AreaRow>? Areas;
+        public IReadOnlyCollection<string>? TransitMaps;
+        public IReadOnlyList<QuestZone>? Zones;
+        public IReadOnlyDictionary<string, string>? Siblings;
+        public bool VisitApiDb;
+
+        /// 库里查得到的任务 id（不分大小写）：库里的任务，加上编出来的启动器（不进任务列表、但确实在）；只给「前置 / startAfter 指的任务在不在」用。
+        public readonly HashSet<string> Ids;
+        /// id → 任务。⚠️ 用 GroupBy 建：All 允许重复 id（那是 dup_id 那条规则的活），直接 ToDictionary 会抛。
+        public readonly Dictionary<string, JsonObject> ById;
+        /// 章节（visitapi.chapter），和所有章节的子任务 id。
+        public readonly List<(string Id, string File, JsonObject Quest)> Chapters;
+        public readonly HashSet<string> SubIds;
+        /// 开了 mailRewardsOnly 的章节和它的子任务：只在信里有物品附件时才寄（没附件的完成信寄不出去，上面的占位字没人看得到）
+        public readonly HashSet<string> QuietMail;
+
+        public Lib(List<(string Id, string File, JsonObject Quest)> all, LocaleStore loc, IReadOnlySet<string> knownTraders, IEnumerable<string> starters)
+        {
+            All = all; Loc = loc; KnownTraders = knownTraders;
+            Ids = all.Select(x => x.Id).Concat(starters).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            ById = all.GroupBy(x => x.Id, StringComparer.OrdinalIgnoreCase)
+                      .ToDictionary(g => g.Key, g => g.First().Quest, StringComparer.OrdinalIgnoreCase);
+            Chapters = all.Where(x => Bool(x.Quest["visitapi"] as JsonObject, "chapter")).ToList();
+            SubIds = Chapters.SelectMany(x => QuestRefs(Conds(x.Quest, "AvailableForFinish"))).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            QuietMail = Chapters.Where(c => Bool(c.Quest["visitapi"] as JsonObject, "mailRewardsOnly"))
+                .SelectMany(c => QuestRefs(Conds(c.Quest, "AvailableForFinish")).Append(c.Id)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        }
+
+        /// 这条子任务归哪一章（可能被多章引用，都算）。
+        public IEnumerable<string> ChapterOf(string subId) => Chapters
             .Where(c => QuestRefs(Conds(c.Quest, "AvailableForFinish")).Any(t => t.Equals(subId, StringComparison.OrdinalIgnoreCase)))
             .Select(c => c.Id);
-        // id → 任务。用 GroupBy 建：all 允许重复 id（那是 dup_id 那条规则的活），直接 ToDictionary 会抛。
-        var byId = all.GroupBy(x => x.Id, StringComparer.OrdinalIgnoreCase)
-                      .ToDictionary(g => g.Key, g => g.First().Quest, StringComparer.OrdinalIgnoreCase);
-        // 顺着 startAfter 往前走一步（1.3.4 起可以是一组，见 Afters）。成环检测唯一的读点。
-        List<string> aftersOf(string qid) => byId.TryGetValue(qid, out var x) ? Afters(x["visitapi"] as JsonObject) : [];
-        // 同一章里的兄弟子任务（被多章引用就都算）
-        IEnumerable<string> siblingsOf(string subId) => chapters
+
+        /// 同一章里的兄弟子任务（被多章引用就都算）。
+        public IEnumerable<string> SiblingsOf(string subId) => Chapters
             .Where(c => QuestRefs(Conds(c.Quest, "AvailableForFinish")).Contains(subId, StringComparer.OrdinalIgnoreCase))
             .SelectMany(c => QuestRefs(Conds(c.Quest, "AvailableForFinish")))
             .Where(t => !t.Equals(subId, StringComparison.OrdinalIgnoreCase));
-        // 章节开了 mailRewardsOnly（10-01，插件同日）：章节和它的子任务只在信里有物品附件时才寄——没附件的完成信寄不出去，上面的占位字没人看得到
-        var quietMail = chapters.Where(c => Bool(c.Quest["visitapi"] as JsonObject, "mailRewardsOnly"))
-            .SelectMany(c => QuestRefs(Conds(c.Quest, "AvailableForFinish")).Append(c.Id)).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        static bool ItemReward(JsonObject q) => ((q["rewards"] as JsonObject)?["Success"] as JsonArray)?.OfType<JsonObject>().Any(r => Str(r, "type") == "Item") == true;
 
-        foreach (var (id, file, q) in all)
+        /// 顺着 startAfter 往前走一步（可以是一组，见 Afters）；成环检测唯一的读点。
+        public List<string> AftersOf(string qid) => ById.TryGetValue(qid, out var x) ? Afters(x["visitapi"] as JsonObject) : [];
+
+        /// 库外找得到这条任务：原版任务，或同一模组别的包里的（服务端合起来加载）；没有原版表（没 SPT 数据）一律不算。
+        public bool KnownOutside(string qid) => Vanilla != null && (Vanilla.Contains(qid) || Siblings?.ContainsKey(qid) == true);
+    }
+
+    /// 一条任务的全部规则。报的先后就是界面列的先后，别打乱：基本项 → 章节和剧情标记 → 前置阶梯 / startAfter →
+    /// 日记 → 藏身处设备 / 转图 → 日记挂的物品 → 商人名单 → 顺序 / 相关物品 → 文案和商人 → 前置存不存在。
+    static void CheckQuest(Lib lib, string id, JsonObject q, List<Issue> out_)
+    {
+        void Err(string code, params string[] a) => out_.Add(new Issue("err", id, code, a));
+        void Warn(string code, params string[] a) => out_.Add(new Issue("warn", id, code, a));
+        var vx = q["visitapi"] as JsonObject;   // 一律 as JsonObject：`"visitapi": true` 这种脏数据不能让整页 500
+        // 剧情任务（isStoryQuest / notDisplayedQuest）的 successMessageText 原版就是空串（服务端只对剧情任务压「没物品」的信），
+        // 名字为空时 4.1 服务端拿章节名顶上（5.0 没核）：这两条对剧情任务降级，文案空只提示、没名字不报
+        var story = Bool(q, "isStoryQuest") || Bool(q, "notDisplayedQuest");
+        Basics(lib, id, q, vx, story, Err, Warn);
+        ChapterAndStory(lib, id, q, vx, Err, Warn);
+        var afters = Afters(vx);
+        var owners = lib.ChapterOf(id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var deadlockSaid = PrereqLadder(lib, id, q, afters, owners, Err, Warn);
+        if (afters.Count > 0) StartAfter(lib, id, afters, owners, deadlockSaid, Err);
+        // 章节子任务的接 / 交不查：SPT 按章节清单先后自动开下一条（有原生前置的前置满足就开），目标做完服务端开的 instantComplete 自己交
+        var noteIds = Notes(lib.Loc, q, Err, Warn);
+        AreasAndTransit(lib, q, Err, Warn);
+        NoteLinks(vx, noteIds, Err, Warn);
+        TraderLists(lib, vx, Err, Warn);
+        OrderAndItems(vx, Err);
+        TextAndTrader(lib, id, q, story, Err, Warn);
+        MissingPrereqs(lib, q, Err, Warn);
+    }
+
+    /// 基本项：id、跨包重复、成功信、字段类型 / 奖励 / 条件（见 Compatibility）、区域、目标、anyOf。
+    static void Basics(Lib lib, string id, JsonObject q, JsonObject? vx, bool story, Action<string, string[]> err, Action<string, string[]> warn)
+    {
+        if (!IsMongoId(id)) err("bad_id", [id]);
+        // 同一模组的另一个内容包里也有这条 id：加载时先来的赢、后来的整条跳过，两边只能留一份
+        if (lib.Siblings != null && lib.Siblings.TryGetValue(id, out var otherPack)) warn("dup_id_pack", [otherPack]);
+        if (!lib.VisitApiDb && !story && !HasText(lib.Loc, Str(q, "successMessageText"))) err("no_success_msg", []);
+        Compatibility(id, q, lib.Loc, lib.VisitApiDb, err, warn);
+        CheckZones(q, lib.Zones, lib.StockZones, lib.DlgComplete?.Contains(id) == true, err, warn);
+        if (Conds(q, "AvailableForFinish").Count == 0) err("no_objectives", []);
+        // anyOf：true = 全部目标任一达成即可交；数组 = 「二选一组」的目标 id（组内任一达成算组达成、组外照样全要）。
+        // 组里的 id 必须是本任务的目标（一条都对不上会退回原生「全部达成」）；不到两条没意义；别的写法当没开
+        if (vx?["anyOf"] is JsonArray anyGrp)
         {
-            void Err(string code, params string[] a) => out_.Add(new Issue("err", id, code, a));
-            void Warn(string code, params string[] a) => out_.Add(new Issue("warn", id, code, a));
-
-            if (!IsMongoId(id)) Err("bad_id", id);
-            // 同一模组的另一个内容包里也有这条 id（09-23）：插件加载时先来的赢、后来的整条跳过，两边只能留一份
-            if (siblingQuests != null && siblingQuests.TryGetValue(id, out var otherPack)) Warn("dup_id_pack", otherPack);
-            // isStoryQuest 是 1.1 的字段（插件 1.3 认）：1.1 的剧情任务 successMessageText 本来就是空串（服务端只对剧情任务压「没物品」的信，
-            // 别的任务只压「没正文且没物品」的），名字为空时服务端拿章节名顶上。所以这两条对剧情任务降级：文案空只提示、没名字不报
-            var story = Bool(q, "isStoryQuest") || Bool(q, "notDisplayedQuest");
-            if (!visitApiDb && !story && Text(loc, q, "successMessageText").Length == 0) Err("no_success_msg");
-            Compatibility(id, q, loc, visitApiDb, Err, Warn);
-            CheckZones(q, zones, stockZones, dlgComplete?.Contains(id) == true, Err, Warn);
-            if (Conds(q, "AvailableForFinish").Count == 0) Err("no_objectives");
-            var vx = q["visitapi"] as JsonObject;   // 一律 as JsonObject：`"visitapi": true` 这种脏数据不能让整页 500
-            // anyOf：true = 全部目标任一达成即可交；数组 = 「二选一组」的目标 id（09-10，插件同日改：组内任一达成算组达成、组外照旧全要）。
-            // 组里的 id 必须是本任务的目标（插件一条都对不上会退回原生「全部达成」）；不到两条没意义；别的写法插件当没开
-            if (vx?["anyOf"] is JsonArray anyGrp)
-            {
-                var finIds = Conds(q, "AvailableForFinish").Select(c => Str(c, "id")).ToHashSet(StringComparer.OrdinalIgnoreCase);
-                foreach (var g in anyGrp) { var gid = g is JsonValue gv && gv.TryGetValue<string>(out var gs) ? gs : g?.ToJsonString() ?? ""; if (!finIds.Contains(gid)) Err("anyof_bad_id", Cut(gid)); }
-                if (anyGrp.Count < 2) Warn("anyof_one");
-            }
-            else if (vx?["anyOf"] is JsonNode an && !(an is JsonValue av && av.TryGetValue<bool>(out _))) Err("anyof_bad_id", an.ToJsonString());
-            else if (Bool(vx, "anyOf") && Conds(q, "AvailableForFinish").Count < 2) Warn("anyof_one");
-            // 1.1 的条件表多一个 AutoStart 桶（EQuestStatus 新值），0.16 客户端把它当字典键反序列化直接抛 → 登录无限转圈（插件 #129）
-            if ((q["conditions"] as JsonObject)?.ContainsKey("AutoStart") == true) Err("cond_autostart_bucket");
-
-            // 章节系统（Rework DEV_NOTES #70/#71）：章节的子任务就是它目标里的「完成任务」；日记 id 必须是 24 位 hex 且要有正文
-            if (Bool(vx, "chapter")) Chapter(id, q, vx!, all, dlgAccept, Err, Warn);
-            // 剧情任务不进支线/商人列表（插件 StoryList），子任务的接/交只剩自动开关和 .dlg 两条路——两条都没有就是死任务
-            if (Bool(q, "notDisplayedQuest") && Bool(q, "canShowNotificationsInGame")) Warn("hidden_notify");
-            // 1.1 剧情标记打在章外的单独任务上：插件把它当剧情家族——不进商人列表、原生横幅被拦、又没有章节横幅，接/交/完成全程无声（1.3.3 核过）
-            if (Bool(q, "isStoryQuest") && !Bool(vx, "chapter") && !subIds.Contains(id) && !Bool(q, "notDisplayedQuest")) Warn("story_outside_chapter");
-            // 新建任务落的占位文案（q_new_* / ch_new_name，中英各一份）：是「还没写」，不是写好了——按空白处理并点名（1.3.3）
-            foreach (var field in new[] { "name", "description", "successMessageText" })
-                if (field == "successMessageText" && quietMail.Contains(id) && !ItemReward(q)) continue;   // 这封信不寄，占位字没人看得到
-                else if (Str(q, field) is { Length: > 0 } pk && loc.Langs.Keys.Any(l => Placeholders.Contains(loc.Get(l, pk) ?? ""))) Warn("placeholder_text", field);
-            // 死锁：子任务把"自己所在的章节"当成前置。章节要等所有子任务成功才算成功，
-            // 子任务又要等章节成功才接得到 —— 两边互相等，永远开不了（实机踩过）。
-            // 原生前置在战局内根本不重算（没满足的任务服务端压根不下发，任务书里查不到），
-            // 所以"A 完成 → B 解锁"要走 visitapi.startAfter。下面一条阶梯扫完 AvailableForStart，
-            // 同一条脏数据只出一个码，优先级：死锁 > 写了 startAfter 却没清原生前置 > 兄弟子任务当前置。
-            var afters = Afters(vx);
-            var owners = chapterOf(id).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var sibs = siblingsOf(id).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            // 同一条任务挂进两个章节：插件只按其中一章算门控和剧情页归属（QuestFlags 一条任务一个章节），另一章里它永远打不上勾
-            if (owners.Count > 1) Warn("sub_two_chapters");
-            // 定时联系（插件 Dev_Note #132，迷宫章「等待 Jaeger 找来钥匙卡」）：兄弟子任务当原生前置**且带 availableAfter** 是唯一能定时的写法
-            // （SPT 起定时器靠的就是原生前置），不算「一局之内解不开」的那种错；没带定时的兄弟原生前置照旧红
-            var timed = Conds(q, "AvailableForStart")
-                .Where(c => Str(c, "conditionType") == "Quest" && c["availableAfter"] is JsonValue av && av.TryGetValue<double>(out var sec) && sec > 0)
-                .Select(c => Str(c, "target")).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var deadlockSaid = false;   // 原生前置和 startAfter 都指着所在章节时只报一次，别一条脏数据两行同码
-            foreach (var t in QuestRefs(Conds(q, "AvailableForStart").Where(c =>
-                c["status"] is not JsonArray st || !st.Any(s => s is JsonValue v && v.TryGetValue<int>(out var n) && n is 2 or 3)).ToList()).Distinct(StringComparer.OrdinalIgnoreCase))
-                if (owners.Contains(t)) { if (!deadlockSaid) Err("sub_prereq_is_chapter"); deadlockSaid = true; }
-                else if (afters.Count > 0) Err("startafter_with_prereq", Cut(t));
-                else if (sibs.Contains(t) && !timed.Contains(t)) Err("sub_prereq_is_sub", Cut(t));
-            if (afters.Count > 0)
-            {
-                // startAfter 1.3.4 起可以是一组（任一成功就开），成环要按图搜：顺着每一项往前走，能走回自己就是环；走过的不再走，脏数据也不会死循环
-                bool Loops(string from)
-                {
-                    var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                    var todo = new Stack<string>([from]);
-                    while (todo.TryPop(out var cur))
-                    {
-                        if (cur.Equals(id, StringComparison.OrdinalIgnoreCase)) return true;
-                        if (seen.Add(cur)) foreach (var next in aftersOf(cur)) todo.Push(next);
-                    }
-                    return false;
-                }
-                foreach (var a in afters.Distinct(StringComparer.OrdinalIgnoreCase))
-                    if (!IsMongoId(a) || a.Equals(id, StringComparison.OrdinalIgnoreCase) || (!ids.Contains(a) && vanillaQuests != null && !vanillaQuests.Contains(a))) Err("startafter_bad", Cut(a));
-                    else if (owners.Contains(a)) { if (!deadlockSaid) Err("sub_prereq_is_chapter"); deadlockSaid = true; }
-                    else if (Loops(a)) Err("startafter_cycle", Cut(a));
-                // 10-01：原来这里报 startafter_dialogonly（「自动接 + 只走对话」二选一）。那条是按「去找 X」按钮写的，按钮退役后
-                // dialogOnly 管的是金色电话指引和藏掉任务页的交付按钮，和 startAfter 一起用正是胶水任务的标准写法——规则已删
-            }
-            if (subIds.Contains(id) && !Bool(vx, "chapter"))
-            {
-                if (dlgAccept != null && !Bool(vx, "autoStart") && afters.Count == 0 && !StartsOnItems(vx) && !dlgAccept.Contains(id)) Warn("sub_no_entry");
-                if (dlgComplete != null && !Bool(vx, "autoFinish") && !dlgComplete.Contains(id)) Warn("sub_no_exit");
-            }
-            var noteIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var n in (q["notes"] as JsonObject) ?? new JsonObject())
-            {
-                if (n.Value == null) continue;
-                var nid = n.Value is JsonValue nv && nv.TryGetValue<string>(out var ns) ? ns : "";
-                if (!IsMongoId(nid)) Err("bad_note_id", n.Key);
-                else if (!loc.Langs.Keys.Any(l => !string.IsNullOrWhiteSpace(loc.Get(l, nid)))) Warn("note_no_text", n.Key);
-                noteIds.Add(nid);
-            }
-            // 目标级日记（1.1 `questNoteId`，目标打勾那一刻解锁；插件 1.3 服务端从条件里捞）：同一套 id / 正文规则，名字标成 cond:<条件id 前 8 位>
-            foreach (var c in Conds(q, "AvailableForFinish"))
-            {
-                var cn = Str(c, "questNoteId"); if (cn.Length == 0) continue;
-                if (!IsMongoId(cn)) Err("bad_note_id", "cond:" + Cut(Str(c, "id")));
-                else if (!loc.Langs.Keys.Any(l => !string.IsNullOrWhiteSpace(loc.Get(l, cn)))) Warn("note_no_text", "cond:" + Cut(Str(c, "id")));
-                noteIds.Add(cn);
-            }
-            // 藏身处设备等级（HideoutArea：原版 Cheer Up、1.1 用了 7 次）：设备号要是这台 SPT 认识的，等级不能超过它的最高级（图书馆只有 1 级）。
-            // 目标和接取条件两个桶都查；没有设备表（areas == null）就不查——扫不到 ≠ 不存在
-            if (areas != null)
-                foreach (var c in Conds(q, "AvailableForStart").Concat(Conds(q, "AvailableForFinish")).Where(x => Str(x, "conditionType") == "HideoutArea"))
-                {
-                    var a = c["areaType"] is JsonValue tv && tv.TryGetValue<int>(out var t) ? areas.FirstOrDefault(x => x.Type == t) : null;
-                    if (a == null) Err("bad_area", Cut(Str(c, "id")), c["areaType"]?.ToJsonString() ?? "");
-                    else if (a.Max > 0 && c["value"] is JsonValue vv && vv.TryGetValue<double>(out var lv) && lv > a.Max) Err("area_level_high", a.Zh, a.En, ((int)lv).ToString(), a.Max.ToString());
-                }
-            // 地图转移（计数器里 TransitionLocation，客户端 0.16 起有、原版任务没用过）：目的地要是这台机器上有的地图短 id 或 any；
-            // 没有地图表（transitMaps == null）就不查——扫不到 ≠ 不存在，地图模组加的图这里也扫不到，所以只 warn
-            if (transitMaps != null)
-                foreach (var c in Conds(q, "AvailableForFinish").SelectMany(Inner).Where(x => Str(x, "conditionType") == "TransitionLocation"))
-                    foreach (var t in (c["target"] as JsonArray)?.Select(v => v is JsonValue jv && jv.TryGetValue<string>(out var s) ? s : "") ?? [Str(c, "target")])
-                        if (!t.Equals("any", StringComparison.OrdinalIgnoreCase) && !transitMaps.Contains(t, StringComparer.OrdinalIgnoreCase))
-                            Warn("bad_transit_map", Cut(Str(c, "id")), t);
-            // 日记挂的物品 visitapi.noteLinks{日记id:[{type:item|offer|craft, tpl}]}：键必须是本任务的某条日记，物品必须是 24 位 hex
-            foreach (var (nid, arr) in (vx?["noteLinks"] as JsonObject) ?? new JsonObject())
-            {
-                if (!noteIds.Contains(nid)) Warn("notelink_orphan", Cut(nid));
-                if (arr is not JsonArray links) { Err("bad_note_link", Cut(nid), "?"); continue; }
-                foreach (var l in links.OfType<JsonObject>())
-                {
-                    var t = Str(l, "type");
-                    if (!IsMongoId(Str(l, "tpl")) || (t.Length > 0 && t is not ("item" or "offer" or "craft"))) Err("bad_note_link", Cut(nid), Str(l, "tpl").Length > 0 ? Cut(Str(l, "tpl")) : t);
-                }
-            }
-            // 完成后开放访问 visitapi.unlockDialogue[商人id]（插件 1.3：1.1 TraderDialogueUnlock 奖励的替身）
-            foreach (var u in (vx?["unlockDialogue"] as JsonArray) ?? new JsonArray())
-            {
-                var tid = u is JsonValue uv && uv.TryGetValue<string>(out var us) ? us : "";
-                if (!IsMongoId(tid)) Err("bad_unlock_trader", tid);
-                else if (knownTraders.Count > 0 && !knownTraders.Contains(tid)) Warn("unlock_unknown_trader", Cut(tid));
-                // 有 .dlg 的商人，「访问」按钮只看它文件头的 tab:（TalkButton.TabPasses）；unlockDialogue 对他只压住金色电话，按钮照旧
-                else if (dlgTraders?.Contains(tid) == true) Warn("unlock_dlg_trader", Cut(tid));
-            }
-            // 完成后锁住商人 visitapi.lockTraders[商人id]（插件 1.3.7 QuestTraderLock）：写错的 id 插件悄悄跳过、不记日志，这里照 unlockDialogue 点名（10-29）
-            if (vx?["lockTraders"] is JsonNode ltn && ltn is not JsonArray) Err("field_type", "visitapi.lockTraders", "string[]");
-            foreach (var u in (vx?["lockTraders"] as JsonArray) ?? new JsonArray())
-            {
-                var tid = u is JsonValue uv && uv.TryGetValue<string>(out var us) ? us : "";
-                if (!IsMongoId(tid)) Err("bad_lock_trader", tid);
-                else if (knownTraders.Count > 0 && !knownTraders.Contains(tid)) Warn("lock_unknown_trader", Cut(tid));
-            }
-            // 章节显示顺序 visitapi.order：有就得是数字（插件按 double 读，别的类型整条当没标）
-            if (vx?["order"] is JsonNode on && !(on is JsonValue ov && ov.TryGetValue<double>(out _))) Err("bad_order");
-            foreach (var it in (vx?["items"] as JsonArray) ?? new JsonArray())
-            {
-                // 插件 1.3 认 `craft:<id>` / `offer:<id>` 前缀标类型（G5 配方/商品角标），校验只看冒号后面那段
-                var raw = it is JsonValue iv && iv.TryGetValue<string>(out var s) ? s : "";
-                var tpl = raw.StartsWith("craft:") || raw.StartsWith("offer:") ? raw[6..] : raw;
-                if (!IsMongoId(tpl)) Err("bad_item", it?.ToString() ?? "");
-            }
-            if (!story && Text(loc, q, "description").Length == 0) Warn("no_desc");
-            if (!story && !(visitApiDb && subIds.Contains(id)) && Text(loc, q, "name").Length == 0) Warn("no_name");
-
-            var type = Str(q, "type");
-            if (type.Length > 0 && !Types.Contains(type)) Err("bad_type", type);
-
-            var trader = Str(q, "traderId");
-            if (!IsMongoId(trader)) Err("bad_trader", trader);
-            else if (knownTraders.Count > 0 && !knownTraders.Contains(trader)) Warn("unknown_trader", trader);
-
-            if (!visitApiDb && !story && Conds(q, "Fail").Count > 0 && Text(loc, q, "failMessageText").Length == 0)
-                Warn("fail_no_msg");
-
-            // 前置指向的任务：本库里没有 → 原版里有就算数（作者接在原版任务后面是最常见的写法）；
-            // 原版也没有才 err；拿不到原版表（没 SPT 数据）只能 warn —— 扫不到 ≠ 不存在
-            foreach (var grp in new[] { "AvailableForStart", "AvailableForFinish", "Fail" })
-                foreach (var target in QuestRefs(Conds(q, grp)))
-                    if (!ids.Contains(target) && vanillaQuests?.Contains(target) != true)
-                    { if (vanillaQuests == null) Warn("missing_prereq", target, grp); else Err("missing_prereq", target, grp); }
+            var finIds = Conds(q, "AvailableForFinish").Select(c => Str(c, "id")).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var g in anyGrp) { var gid = g is JsonValue gv && gv.TryGetValue<string>(out var gs) ? gs : g?.ToJsonString() ?? ""; if (!finIds.Contains(gid)) err("anyof_bad_id", [Cut(gid)]); }
+            if (anyGrp.Count < 2) warn("anyof_one", []);
         }
+        else if (vx?["anyOf"] is JsonNode an && !(an is JsonValue av && av.TryGetValue<bool>(out _))) err("anyof_bad_id", [an.ToJsonString()]);
+        else if (Bool(vx, "anyOf") && Conds(q, "AvailableForFinish").Count < 2) warn("anyof_one", []);
+    }
 
-        // .dlg 里写错的任务 id：游戏里查不到任何任务，而自动门控会顺手把那个选项藏起来 ——
-        // 现象是"这个选项莫名其妙不出现"，不看文件根本查不出来。
-        foreach (var (file, id) in (dlgBadIds ?? []).Distinct())
-            out_.Add(new Issue("err", "", "dlg_bad_qid", [file, id]));
+    /// 章节和剧情标记：章节本身的规则、隐藏任务开了原生通知、章外的剧情标记、新建时落下的占位字。
+    static void ChapterAndStory(Lib lib, string id, JsonObject q, JsonObject? vx, Action<string, string[]> err, Action<string, string[]> warn)
+    {
+        // 章节本身的规则（子任务就是它目标里的「完成任务」，见 Chapter）
+        if (Bool(vx, "chapter")) Chapter(id, q, vx!, lib.All, lib.DlgAccept, err, warn);
+        // 隐藏任务（notDisplayedQuest）还开着原生通知（canShowNotificationsInGame）：玩家可能看到本应隐藏的提示
+        if (Bool(q, "notDisplayedQuest") && Bool(q, "canShowNotificationsInGame")) warn("hidden_notify", []);
+        // 剧情标记（isStoryQuest）打在章外的单独任务上：插件当剧情任务处理（不进商人列表、原生横幅被拦、又没有章节横幅），接 / 交 / 完成全程无声
+        if (Bool(q, "isStoryQuest") && !Bool(vx, "chapter") && !lib.SubIds.Contains(id) && !Bool(q, "notDisplayedQuest")) warn("story_outside_chapter", []);
+        // 新建任务落的占位文案（q_new_* / ch_new_name，中英各一份）：是「还没写」不是写好了，按空白处理并点名
+        foreach (var field in new[] { "name", "description", "successMessageText" })
+            if (field == "successMessageText" && lib.QuietMail.Contains(id) && !ItemReward(q)) continue;   // 这封信不寄，占位字没人看得到
+            else if (Str(q, field) is { Length: > 0 } pk && lib.Loc.Langs.Keys.Any(l => Placeholders.Contains(lib.Loc.Get(l, pk) ?? ""))) warn("placeholder_text", [field]);
+    }
 
-        // 对话里「仅当某任务处于某状态」的选项 / 触发点（10-01）：推演这扇门是不是永远过不了。只认两种确凿的情况——
-        // 任务是自动接下的（不会停在「可接取」）；任务一接下目标就已达成（目标全是「前置任务已完成」，直接跳「可提交」，不会停在「进行中」）。
-        // 实机踩过：收尾选项只写「进行中」，章节永远收不了口，校验一声不吭
+    /// 成功奖励里有物品（mailRewardsOnly 的章节只有这样完成信才寄得出去）。
+    static bool ItemReward(JsonObject q) => ((q["rewards"] as JsonObject)?["Success"] as JsonArray)?.OfType<JsonObject>().Any(r => Str(r, "type") == "Item") == true;
+
+    /// 前置阶梯。死锁：子任务把「自己所在的章节」当成前置（章节要等所有子任务成功才算成功，子任务又要等章节成功才接得到，永远开不了）。
+    /// 兄弟子任务当原生前置只是提醒：原生前置在战局内不重算（没满足的任务服务端不下发），前置要是在战局里完成，这条要撤离后才开。
+    /// 扫 AvailableForStart（只要求对方「进行中 / 可交」的不算前置）；同一条脏数据只出一个码：死锁 > 写了 startAfter 却没清原生前置 > 兄弟子任务当前置。回「死锁报过了没有」给 StartAfter 接着用。
+    static bool PrereqLadder(Lib lib, string id, JsonObject q, List<string> afters, HashSet<string> owners, Action<string, string[]> err, Action<string, string[]> warn)
+    {
+        var sibs = lib.SiblingsOf(id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // 同一条任务挂进两个章节：只按其中一章算门控和剧情页归属，另一章里它永远打不上勾
+        if (owners.Count > 1) warn("sub_two_chapters", []);
+        // 定时联系：兄弟子任务当原生前置且带 availableAfter 是唯一能定时的写法（SPT 起定时器靠的就是原生前置），不报；没带定时的兄弟原生前置照样报
+        var timed = Conds(q, "AvailableForStart")
+            .Where(c => Str(c, "conditionType") == "Quest" && c["availableAfter"] is JsonValue av && av.TryGetValue<double>(out var sec) && sec > 0)
+            .Select(c => Str(c, "target")).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var deadlockSaid = false;   // 原生前置和 startAfter 都指着所在章节时只报一次，别一条脏数据两行同码
+        foreach (var t in QuestRefs(Conds(q, "AvailableForStart").Where(c =>
+            c["status"] is not JsonArray st || !st.Any(s => s is JsonValue v && v.TryGetValue<int>(out var n) && n is 2 or 3)).ToList()).Distinct(StringComparer.OrdinalIgnoreCase))
+            if (owners.Contains(t)) { if (!deadlockSaid) err("sub_prereq_is_chapter", []); deadlockSaid = true; }
+            else if (afters.Count > 0) err("startafter_with_prereq", [Cut(t)]);
+            else if (sibs.Contains(t) && !timed.Contains(t)) warn("sub_prereq_is_sub", [Cut(t)]);
+        return deadlockSaid;
+    }
+
+    /// visitapi.startAfter 的每一项：得是查得到的任务、不是自己；是所在章节 = 死锁（阶梯那边报过就不再报）；顺着走能绕回自己 = 成环
+    /// （IdentityAndCycles 对同一条任务报了 quest_cycle 时撤掉这条 startafter_cycle，同一个环只报一种码）。
+    static void StartAfter(Lib lib, string id, List<string> afters, HashSet<string> owners, bool deadlockSaid, Action<string, string[]> err)
+    {
+        // startAfter 可以是一组（任一成功就开），成环要按图搜：顺着每一项往前走，能走回自己就是环；走过的不再走，脏数据也不会死循环
+        bool Loops(string from)
+        {
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var todo = new Stack<string>([from]);
+            while (todo.TryPop(out var cur))
+            {
+                if (cur.Equals(id, StringComparison.OrdinalIgnoreCase)) return true;
+                if (seen.Add(cur)) foreach (var next in lib.AftersOf(cur)) todo.Push(next);
+            }
+            return false;
+        }
+        foreach (var a in afters.Distinct(StringComparer.OrdinalIgnoreCase))
+            if (!IsMongoId(a) || a.Equals(id, StringComparison.OrdinalIgnoreCase) || (!lib.Ids.Contains(a) && lib.Vanilla != null && !lib.KnownOutside(a))) err("startafter_bad", [Cut(a)]);
+            else if (owners.Contains(a)) { if (!deadlockSaid) err("sub_prereq_is_chapter", []); deadlockSaid = true; }
+            else if (Loops(a)) err("startafter_cycle", [Cut(a)]);
+    }
+
+    /// 日记：任务级 notes 和目标级 questNoteId，id 要 24 位 hex、正文要有字；回全部日记 id，给 noteLinks 对。
+    static HashSet<string> Notes(LocaleStore loc, JsonObject q, Action<string, string[]> err, Action<string, string[]> warn)
+    {
+        var noteIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var n in (q["notes"] as JsonObject) ?? new JsonObject())
+        {
+            if (n.Value == null) continue;
+            var nid = n.Value is JsonValue nv && nv.TryGetValue<string>(out var ns) ? ns : "";
+            if (!IsMongoId(nid)) err("bad_note_id", [n.Key]);
+            else if (!HasText(loc, nid)) warn("note_no_text", [n.Key]);
+            noteIds.Add(nid);
+        }
+        // 目标级日记（questNoteId，目标打勾那一刻解锁）：同一套 id / 正文规则，名字标成 cond:<条件id 前 8 位>
+        foreach (var c in Conds(q, "AvailableForFinish"))
+        {
+            var cn = Str(c, "questNoteId"); if (cn.Length == 0) continue;
+            if (!IsMongoId(cn)) err("bad_note_id", ["cond:" + Cut(Str(c, "id"))]);
+            else if (!HasText(loc, cn)) warn("note_no_text", ["cond:" + Cut(Str(c, "id"))]);
+            noteIds.Add(cn);
+        }
+        return noteIds;
+    }
+
+    /// 藏身处设备等级和地图转移：设备号、目的地要是这台 SPT 认识的；两张表扫不到（null）就不查（扫不到 ≠ 不存在）。
+    static void AreasAndTransit(Lib lib, JsonObject q, Action<string, string[]> err, Action<string, string[]> warn)
+    {
+        // 藏身处设备等级（HideoutArea）：设备号要是这台 SPT 认识的，等级不超过它的最高级（图书馆只有 1 级）；目标和接取条件两个桶都查
+        if (lib.Areas != null)
+            foreach (var c in Conds(q, "AvailableForStart").Concat(Conds(q, "AvailableForFinish")).Where(x => Str(x, "conditionType") == "HideoutArea"))
+            {
+                var a = c["areaType"] is JsonValue tv && tv.TryGetValue<int>(out var t) ? lib.Areas.FirstOrDefault(x => x.Type == t) : null;
+                if (a == null) err("bad_area", [Cut(Str(c, "id")), c["areaType"]?.ToJsonString() ?? ""]);
+                else if (a.Max > 0 && c["value"] is JsonValue vv && vv.TryGetValue<double>(out var lv) && lv > a.Max) err("area_level_high", [a.Zh, a.En, ((int)lv).ToString(), a.Max.ToString()]);
+            }
+        // 地图转移（计数器里的 TransitionLocation）：目的地要是这台机器上有的地图短 id 或 any；地图模组加的图这里扫不到，所以只 warn
+        if (lib.TransitMaps != null)
+            foreach (var c in Conds(q, "AvailableForFinish").SelectMany(Inner).Where(x => Str(x, "conditionType") == "TransitionLocation"))
+                foreach (var t in (c["target"] as JsonArray)?.Select(v => v is JsonValue jv && jv.TryGetValue<string>(out var s) ? s : "") ?? [Str(c, "target")])
+                    if (!t.Equals("any", StringComparison.OrdinalIgnoreCase) && !lib.TransitMaps.Contains(t, StringComparer.OrdinalIgnoreCase))
+                        warn("bad_transit_map", [Cut(Str(c, "id")), t]);
+    }
+
+    /// 日记挂的物品 visitapi.noteLinks{日记id:[{type:item|offer|craft, tpl}]}：键必须是本任务的某条日记，物品必须是 24 位 hex。
+    static void NoteLinks(JsonObject? vx, HashSet<string> noteIds, Action<string, string[]> err, Action<string, string[]> warn)
+    {
+        foreach (var (nid, arr) in (vx?["noteLinks"] as JsonObject) ?? new JsonObject())
+        {
+            if (!noteIds.Contains(nid)) warn("notelink_orphan", [Cut(nid)]);
+            if (arr is not JsonArray links) { err("bad_note_link", [Cut(nid), "?"]); continue; }
+            foreach (var l in links.OfType<JsonObject>())
+            {
+                var t = Str(l, "type");
+                if (!IsMongoId(Str(l, "tpl")) || (t.Length > 0 && t is not ("item" or "offer" or "craft"))) err("bad_note_link", [Cut(nid), Str(l, "tpl").Length > 0 ? Cut(Str(l, "tpl")) : t]);
+            }
+        }
+    }
+
+    /// 商人名单：完成后开放访问（unlockDialogue）、完成后锁住（lockTraders）；写错的 id 游戏里不生效，这里存盘前点名。
+    static void TraderLists(Lib lib, JsonObject? vx, Action<string, string[]> err, Action<string, string[]> warn)
+    {
+        // 完成后开放访问 visitapi.unlockDialogue[商人id]（服务端翻成原生 TraderDialogueUnlock 奖励）
+        foreach (var u in (vx?["unlockDialogue"] as JsonArray) ?? new JsonArray())
+        {
+            var tid = u is JsonValue uv && uv.TryGetValue<string>(out var us) ? us : "";
+            if (!IsMongoId(tid)) err("bad_unlock_trader", [tid]);
+            else if (lib.KnownTraders.Count > 0 && !lib.KnownTraders.Contains(tid)) warn("unlock_unknown_trader", [Cut(tid)]);
+            // 有 .dlg 的商人：4.1 插件的「访问」按钮只看它文件头的 tab 门，unlockDialogue 对他只压住金色电话（5.0 是不是这样没核过）
+            else if (lib.DlgTraders?.Contains(tid) == true) warn("unlock_dlg_trader", [Cut(tid)]);
+        }
+        // 完成后锁住商人 visitapi.lockTraders[商人id]（服务端 QuestTraderLock）：写错的 id 服务端跳过、开服日志一行 Warning，这里存盘前就点名
+        if (vx?["lockTraders"] is JsonNode ltn && ltn is not JsonArray) err("field_type", ["visitapi.lockTraders", "string[]"]);
+        foreach (var u in (vx?["lockTraders"] as JsonArray) ?? new JsonArray())
+        {
+            var tid = u is JsonValue uv && uv.TryGetValue<string>(out var us) ? us : "";
+            if (!IsMongoId(tid)) err("bad_lock_trader", [tid]);
+            else if (lib.KnownTraders.Count > 0 && !lib.KnownTraders.Contains(tid)) warn("lock_unknown_trader", [Cut(tid)]);
+        }
+    }
+
+    /// 章节显示顺序 visitapi.order（有就得是数字：服务端按数字读，别的类型当没标）和相关物品 visitapi.items。
+    static void OrderAndItems(JsonObject? vx, Action<string, string[]> err)
+    {
+        if (vx?["order"] is JsonNode on && !(on is JsonValue ov && ov.TryGetValue<double>(out _))) err("bad_order", []);
+        foreach (var it in (vx?["items"] as JsonArray) ?? new JsonArray())
+        {
+            // 物品可以带 craft: / offer: 前缀（服务端一律按普通物品挂），校验只看冒号后面那段
+            var raw = it is JsonValue iv && iv.TryGetValue<string>(out var s) ? s : "";
+            var tpl = raw.StartsWith("craft:") || raw.StartsWith("offer:") ? raw[6..] : raw;
+            if (!IsMongoId(tpl)) err("bad_item", [it?.ToString() ?? ""]);
+        }
+    }
+
+    /// 文案和商人：描述 / 名字有没有字（剧情任务不报，见 CheckQuest 的 story）、任务类型、商人 id、有失败条件就要有失败信。
+    static void TextAndTrader(Lib lib, string id, JsonObject q, bool story, Action<string, string[]> err, Action<string, string[]> warn)
+    {
+        if (!story && !HasText(lib.Loc, Str(q, "description"))) warn("no_desc", []);
+        if (!story && !(lib.VisitApiDb && lib.SubIds.Contains(id)) && !HasText(lib.Loc, Str(q, "name"))) warn("no_name", []);
+
+        var type = Str(q, "type");
+        if (type.Length > 0 && !Types.Contains(type)) err("bad_type", [type]);
+
+        var trader = Str(q, "traderId");
+        if (!IsMongoId(trader)) err("bad_trader", [trader]);
+        else if (lib.KnownTraders.Count > 0 && !lib.KnownTraders.Contains(trader)) warn("unknown_trader", [trader]);
+
+        if (!lib.VisitApiDb && !story && Conds(q, "Fail").Count > 0 && !HasText(lib.Loc, Str(q, "failMessageText")))
+            warn("fail_no_msg", []);
+    }
+
+    /// 前置指向的任务：本库里没有 → 原版或兄弟包里有就算数（接在原版任务后面是最常见的写法），都没有才 err；拿不到原版表（没 SPT 数据）只能 warn（扫不到 ≠ 不存在）。
+    static void MissingPrereqs(Lib lib, JsonObject q, Action<string, string[]> err, Action<string, string[]> warn)
+    {
+        foreach (var grp in new[] { "AvailableForStart", "AvailableForFinish", "Fail" })
+            foreach (var target in QuestRefs(Conds(q, grp)))
+                if (!lib.Ids.Contains(target) && !lib.KnownOutside(target))
+                { if (lib.Vanilla == null) warn("missing_prereq", [target, grp]); else err("missing_prereq", [target, grp]); }
+    }
+
+    /// 对话里「仅当某任务处于某状态」的选项 / 触发点：推演这扇门是不是永远过不了，只认两种确凿的情况：任务是自动接下的（不会停在「可接取」）；
+    /// 任务一接下目标就已达成（目标全是「前置任务已完成」，直接跳「可提交」，不会停在「进行中」）。例：收尾选项只写「进行中」，章节永远收不了口。
+    static void CheckGates(IReadOnlyList<DlgLinks.DlgGate>? dlgGates, Dictionary<string, JsonObject> byId, List<Issue> out_)
+    {
         foreach (var g in dlgGates ?? [])
         {
             if (!byId.TryGetValue(g.QuestId, out var gq)) continue;
@@ -248,11 +337,15 @@ public static partial class QuestValidator
             var inst = fin.Count > 0 && fin.All(c => Str(c, "conditionType") == "Quest" && pre.Contains(Str(c, "target"))
                 && c["status"] is JsonArray st && st.Any(s => s is JsonValue v && v.TryGetValue<int>(out var n) && n == 4));
             if (g.Statuses.Length == 0 || !g.Statuses.All(s => s == 1 && auto || s == 2 && inst)) continue;
-            // 两个码各写一句字面量：test-i18n 靠扫 `new Issue(…, "码"` 认活文案，拼出来的码它看不见
+            // ⚠️ 两个码各写一句字面量：test-i18n 靠扫 `new Issue(…, "码"` 认活文案，拼出来的码它看不见
             if (g.Statuses.Contains(2) && inst) out_.Add(new Issue("err", g.QuestId, "gate_never_inst", [g.File, g.Node, g.Text]));
             else out_.Add(new Issue("err", g.QuestId, "gate_never_auto", [g.File, g.Node, g.Text]));
         }
+    }
 
+    /// 文件一级的问题：读不动的任务文件、不是对象的条目、读不动的文案文件，再加同一个 id 出现在两份文件里。
+    static void CheckFiles(QuestStore quests, LocaleStore loc, List<(string Id, string File, JsonObject Quest)> all, List<Issue> out_)
+    {
         // 读不动的文件：这条必须显出来，否则用户只会看到"我的任务不见了"
         foreach (var (file, why) in quests.Broken) out_.Add(new Issue("err", "", "broken_file", [file, why]));
         // 文件读得动但某条不是对象（`"abc": 5`）：All()/Flatten 都会把它过滤掉，不报的话它就静默消失，
@@ -265,31 +358,37 @@ public static partial class QuestValidator
         // 同一个 id 出现在两个文件里：后加载的会把先加载的挤掉，游戏里只剩一个，非常难查
         foreach (var g in all.GroupBy(x => x.Id, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
             out_.Add(new Issue("err", g.Key, "dup_id", [string.Join(", ", g.Select(x => x.File))]));
-
-        IdentityAndCycles(all, vanillaQuests, out_);
-        return out_;
+        // 一个任务文件里不止一章：VisitAPI-Server 按文件认章节，只认其中一章，别的当普通任务、进游戏开不了 —— 每一章都点名
+        foreach (var g in all.Where(x => Bool(x.Quest["visitapi"] as JsonObject, "chapter")).GroupBy(x => x.File, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
+            foreach (var c in g) out_.Add(new Issue("err", c.Id, "file_two_chapters", [g.Key, g.Count().ToString()]));
     }
 
-    /// <summary>新建任务 / 章节时落下的占位文案（index.html 的 q_new_name / q_new_desc / q_new_mail / ch_new_name，中英各一份，改那边要同步这里）。</summary>
+    /// 新建任务 / 章节时落下的占位文案：网页 VisitAPI.Web\src\shared\quest\copy.js 的 q_new_name / q_new_desc / q_new_mail / ch_new_name
+    /// （dialogue\copy.js 也有一份 ch_new_name），中英各一份；⚠️ 改那边要同步这里。
     static readonly HashSet<string> Placeholders = new(StringComparer.Ordinal)
         { "新任务", "（还没写描述）", "（还没写完成邮件）", "新章节", "New quest", "(no description yet)", "(no completion mail yet)", "New chapter" };
 
-    /// <summary>写了「拿到物品就开始」（visitapi.startOnItems 非空数组）：插件 1.3.6 起拿到任一件就接，算一条真实入口（sub_no_entry / chapter_no_entry 不再误报）。</summary>
+    /// 写了「拿到物品就开始」（visitapi.startOnItems 非空数组）：算一条入口，chapter_no_entry 不报（5.0 游戏不认这个字段，网页上标了「5.0 不认」）。
     static bool StartsOnItems(JsonObject? vx) => vx?["startOnItems"] is JsonArray { Count: > 0 };
 
-    /// <summary>章节本身的规则（Rework DEV_NOTES #70/#71 的数据模型）：有子任务、有终章（可多个：任一终章成功整章结束，1.3.3）、有图标/横幅、不套章节、开得了头。</summary>
+    /// 章节本身的规则：有子任务、有终章（可多个：任一终章成功整章结束）、有图标 / 横幅、不套章节、开得了头。
     static void Chapter(string id, JsonObject q, JsonObject vx, List<(string Id, string File, JsonObject Quest)> all, IReadOnlySet<string>? dlgAccept,
                         Action<string, string[]> err, Action<string, string[]> warn)
     {
         var conds = Conds(q, "AvailableForFinish");
         var subs = QuestRefs(conds).ToList();
         if (subs.Count == 0) err("chapter_no_subs", []);
-        if (!conds.Any(c => Str(c, "conditionType") == "Quest" && Bool(c, "isFinisher"))) warn("chapter_no_finisher", []);
-        // 整章怎么开始：章节自己自动接 / 接在别的任务后面 / 对话（.dlg 或原生对话）接章节或它任一条子任务。一样都没有 = 永远不开始。
-        // 子任务自己的 autoStart / startAfter 不算——两样都要章节先开了才起作用（插件 ChapterChain；写进章节 startAfter 的「起点」例外，那算章节自己的开头）
-        // 「拿到物品就开始」（visitapi.startOnItems，1.3.6）也是真实入口：章节自己写了、或任一条子任务写了（插件 ChapterChain 会先把章节接下）都算有开头
+        // 终章只标了一条、后面还排着别的：那一条一完成整章就收尾，后面的在游戏里显示成失败。标了几条 = 多结局，不提醒
+        var steps = conds.Where(c => Str(c, "conditionType") == "Quest").ToList();
+        var ends = steps.Where(c => Bool(c, "isFinisher")).ToList();
+        if (ends.Count == 0) warn("chapter_no_finisher", []);
+        else if (ends.Count == 1 && steps.IndexOf(ends[0]) is var at && at < steps.Count - 1)
+            warn("chapter_finisher_early", [$"{at + 1}", Named(Str(ends[0], "target"), all), $"{steps.Count - 1 - at}"]);
+        // 整章怎么开始：章节自己自动接 / 接在别的任务后面 / 对话（.dlg 或原生对话）接章节或它任一条子任务 / 章节或任一条子任务写了 startOnItems /
+        // 章节或子任务的原生前置指向章外任务（见 OpensByPrereq）；一样都没有 = 永远不开始。子任务自己的 autoStart / startAfter 不算（要章节先开了才起作用）
         if (dlgAccept != null && !Bool(vx, "autoStart") && Afters(vx).Count == 0 && !StartsOnItems(vx) && !dlgAccept.Contains(id) && !subs.Any(dlgAccept.Contains)
-            && !subs.Any(s => all.Any(x => x.Id.Equals(s, StringComparison.OrdinalIgnoreCase) && StartsOnItems(x.Quest["visitapi"] as JsonObject))))
+            && !subs.Any(s => all.Any(x => x.Id.Equals(s, StringComparison.OrdinalIgnoreCase) && StartsOnItems(x.Quest["visitapi"] as JsonObject)))
+            && !OpensByPrereq(id, q, subs, all))
             warn("chapter_no_entry", []);
         if (Str(vx, "icon").Length == 0) warn("chapter_no_icon", []);
         if (Str(q, "image").Length == 0) warn("chapter_no_banner", []);
@@ -298,17 +397,30 @@ public static partial class QuestValidator
                 err("chapter_sub_is_chapter", [Cut(s)]);
     }
 
-    public static bool IsMongoId(string s) =>
-        s.Length == 24 && s.All(c => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'));
+    /// 章节靠原生前置开头（SPT 前置满足就把章节和那条任务一起开）：章节自己或任一条子任务的接取条件里有「章外某任务处于某状态」。
+    /// 只认指向章外的：指着本章兄弟的，兄弟得先开、章节得先开，开不了头。
+    static bool OpensByPrereq(string id, JsonObject chapter, List<string> subs, List<(string Id, string File, JsonObject Quest)> all)
+    {
+        bool Outside(string t) => !t.Equals(id, StringComparison.OrdinalIgnoreCase) && !subs.Contains(t, StringComparer.OrdinalIgnoreCase);
+        if (QuestRefs(Conds(chapter, "AvailableForStart")).Any(Outside)) return true;
+        return all.Any(x => subs.Contains(x.Id, StringComparer.OrdinalIgnoreCase) && QuestRefs(Conds(x.Quest, "AvailableForStart")).Any(Outside));
+    }
 
-    /// <summary>放进文案参数的 id 一律截前 8 位：24 位 hex 会把一行撑爆，8 位已经够认人。</summary>
+    /// 24 位十六进制（SPT 的 MongoId）；null 回 false（请求体缺 id 时，如 trader-ok 的 {}、挂接的 questId:null）。
+    public static bool IsMongoId([System.Diagnostics.CodeAnalysis.NotNullWhen(true)] string? s) =>
+        s != null && s.Length == 24 && s.All(c => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'));
+
+    /// 放进文案参数的 id 一律截前 8 位（24 位 hex 会把一行撑爆，8 位已经够认人）。
     static string Cut(string s) => s[..Math.Min(8, s.Length)];
 
-    /// <summary>取布尔开关：缺失、不是 bool 一律当 false。</summary>
+    /// 放进文案参数的任务：有名字写名字，没有写 id 前 8 位。
+    static string Named(string id, List<(string Id, string File, JsonObject Quest)> all) =>
+        all.FirstOrDefault(x => x.Id.Equals(id, StringComparison.OrdinalIgnoreCase)).Quest is { } q && Str(q, "QuestName") is { Length: > 0 } name ? name : Cut(id);
+
+    /// 取布尔开关：缺失、不是 bool 一律当 false。
     static bool Bool(JsonObject? o, string k) => o?[k] is JsonValue v && v.TryGetValue<bool>(out var b) && b;
 
-    /// <summary>visitapi.startAfter：一个任务 id，或一组（插件 1.3.4：任一成功就开，陨落星辰「枪匠对话或踩到坠机」就这么写）。
-    /// 不是字符串的项、不是字符串也不是数组的值原样转成文本留着，交给 startafter_bad 点名（插件读不出来，等于没写）。</summary>
+    /// visitapi.startAfter：一个任务 id 或一组（任一成功就开；5.0 游戏不认这个字段）；不是字符串的项、不是字符串也不是数组的值原样转成文本留着，交给 startafter_bad 点名。
     internal static List<string> Afters(JsonObject? vx) => vx?["startAfter"] switch
     {
         null => [],
@@ -317,28 +429,15 @@ public static partial class QuestValidator
         var other => [other.ToJsonString()],
     };
 
-    /// <summary>取字符串字段。对象本身为 null、字段缺失、是数字、是对象——一律当空串，校验不该被脏数据搞崩。</summary>
-    static string Str(JsonObject? q, string k) =>
-        q?[k] is JsonValue v && v.TryGetValue<string>(out var s) ? s : "";
+    /// 这个文案键在任意一种语言里有字（空白不算）：任务里存的是文案键、正文在文案库，哪个语言有就算有（作者可能只先写中文）。
+    static bool HasText(LocaleStore loc, string key) =>
+        key.Length > 0 && loc.Langs.Keys.Any(l => !string.IsNullOrWhiteSpace(loc.Get(l, key)));
 
-    /// <summary>任务里存的是文案 key，这里解成真文本；哪个语言有就算有（作者可能只先写中文）。</summary>
-    static string Text(LocaleStore loc, JsonObject q, string field)
-    {
-        var key = Str(q, field);
-        if (key.Length == 0) return "";
-        foreach (var lang in loc.Langs.Keys)
-        {
-            var t = loc.Get(lang, key);
-            if (!string.IsNullOrWhiteSpace(t)) return t;
-        }
-        return "";
-    }
-
-    /// <summary>`conditions` 不是对象、桶不是数组（手写坏的 json）一律当空，别让整个校验 500。</summary>
+    /// conditions 不是对象、桶不是数组（手写坏的 json）一律当空，别让整个校验 500。
     static List<JsonObject> Conds(JsonObject q, string group) =>
         ((q["conditions"] as JsonObject)?[group] as JsonArray)?.OfType<JsonObject>().ToList() ?? [];
 
-    /// <summary>条件里指向别的任务的那些 target。CounterCreator 会再套一层，得钻进去。</summary>
+    /// 条件里指向别的任务的那些 target（CounterCreator 会再套一层，得钻进去）。
     static IEnumerable<string> QuestRefs(List<JsonObject> conds)
     {
         foreach (var c in conds)

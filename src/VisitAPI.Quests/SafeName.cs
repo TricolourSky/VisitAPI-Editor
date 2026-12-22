@@ -1,12 +1,8 @@
 namespace VisitAPI.Quests;
 
-/// <summary>
 /// 单段文件名牢笼，所有「外面传进来的名字 + 服务端自己拼目录」的接口共用这一处。
-/// 只查分隔符和 <c>..</c> 是不够的（2026-09-08 审查）：Windows 上 <c>C:x.json</c> 不含分隔符、
-/// <c>Path.IsPathRooted</c> 却为真，<c>Path.Combine(dir, "C:x.json")</c> 会**原样返回第二个参数**，
-/// 落到进程当前目录去读写；<c>a.json:stream</c> 是 NTFS 交换数据流；末尾的点和空格会被 Win32 悄悄剥掉，
-/// 于是 <c>x.json.</c> 和 <c>x.json</c> 是同一个文件而牢笼看到的是两个名字。
-/// </summary>
+/// ⚠️ 只查分隔符和 .. 不够：C:x.json 不含分隔符但 IsPathRooted 为真（Path.Combine 会原样返回它、落到进程当前目录）；a.json:stream 是 NTFS 数据流；
+/// 末尾的点和空格会被 Win32 悄悄剥掉（x.json. 和 x.json 是同一个文件）。
 public static class SafeName
 {
     public static bool Ok(string? n) =>

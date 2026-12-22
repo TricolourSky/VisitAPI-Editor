@@ -1,23 +1,14 @@
 namespace VisitAPI.Quests;
 
-/// <summary>
-/// 外观预览图：<c>&lt;模组db&gt;\previews\&lt;外观id&gt;.png</c>（jpg / jpeg / webp 也认）。
-///
-/// 为什么要有：BOT 外观选择器里全是 24 位十六进制加一个名字，作者自己做的衣服长什么样
-/// **只有他自己知道**。游戏里没有现成的缩略图，也做不了实时预览，所以约定一个目录让他自己放图。
-///
-/// **BOT 的图也放这里**，文件名用 bot 类型：<c>previews\assault.png</c>。
-/// bot 类型是小写单词、外观 id 是 24 位十六进制，**不可能撞名**，所以一个目录一条路由两边都管。
-///
-/// **没有图不是错误** —— 界面会画一个带首字的色块顶上，随时补图随时生效。
-/// </summary>
+/// 外观预览图：<模组db>\previews\<外观id>.png（jpg / jpeg / webp 也认）。BOT 外观选择器里只有 24 位 id 加名字、游戏里也没有缩略图，约定这个目录让作者自己放图；
+/// BOT 的图也放这里、文件名用 bot 类型（previews\assault.png，小写单词和 24 位十六进制不会撞名）。没有图不是错误：界面画一个带首字的色块顶上。
 public static class Previews
 {
     public const string Dir = "previews";
 
     static readonly string[] Ext = [".png", ".jpg", ".jpeg", ".webp"];
 
-    /// <summary>这个模组已经放了图的外观 id。界面拿它决定"画图还是画色块"，省得每张都去撞一次 404。</summary>
+    /// 这个模组已经放了图的外观 id（界面拿它决定画图还是画色块，省得每张都撞一次 404）。
     public static HashSet<string> Have(string modDb)
     {
         var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -29,11 +20,7 @@ public static class Previews
         return set;
     }
 
-    /// <summary>
-    /// 把 id 解成真实文件路径。
-    /// **只收裸 id，路径是服务端自己拼的** —— 外面传进来的东西一律当文件名用，
-    /// 带上目录分隔符或 <c>..</c> 直接拒，免得这个口子变成"随便读你硬盘"。
-    /// </summary>
+    /// 把 id 解成真实文件路径。⚠️ 只收裸 id、路径由服务端自己拼（带分隔符或 .. 的直接拒，见 SafeName），免得这个口子变成随便读硬盘。
     public static string? Resolve(string modDb, string id)
     {
         if (modDb.Length == 0 || string.IsNullOrWhiteSpace(id)) return null;

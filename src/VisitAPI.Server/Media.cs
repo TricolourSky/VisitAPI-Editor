@@ -1,20 +1,15 @@
 namespace VisitAPI.Server;
 
-/// <summary>
-/// 允许当背景的素材类型。
-/// 白名单而不是黑名单：这个接口会把工作区里的文件原样吐给浏览器，
-/// 放开成"什么都能读"就等于多开了一个读文件的口子。
-/// </summary>
+/// 允许当背景 / 声音的素材类型。
+/// ⚠️ 白名单而不是黑名单：这个接口会把内容包里的文件原样吐给浏览器，放开成"什么都能读"就等于多开了一个读文件的口子。
 public static class Media
 {
     public static bool IsVideo(string name) =>
         name.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase) ||
         name.EndsWith(".webm", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>
-    /// 游戏认得的音频格式，照 <c>AudioFiles.Fetch</c> 来：.ogg → OGGVORBIS，.mp3 → MPEG，其余按 WAV 处理。
-    /// 这里只放这三种，免得作者在编辑器里挑了个游戏读不出来的文件。
-    /// </summary>
+    /// 素材清单里算声音的后缀：.wav / .ogg / .mp3（同服务端 Server\PackAssets.cs 登记的 Sounds）。
+    /// ⚠️ 游戏插件只放得了 WAV（PCM 8/16/24/32 位或 32 位浮点，Client\PackAudio.cs）：.ogg / .mp3 列出来能选，游戏里不出声，编译器和服务端都会警告。
     public static bool IsAudio(string name) => Path.GetExtension(name).ToLowerInvariant()
         is ".ogg" or ".mp3" or ".wav";
 

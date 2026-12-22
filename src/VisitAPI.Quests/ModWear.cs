@@ -2,28 +2,13 @@
 
 namespace VisitAPI.Quests;
 
-/// <summary>
-/// 作者自己做的一件「可穿的东西」。
-///
-/// <see cref="Parts"/> 是它会填 bot appearance 的哪几个槽：
-///   上装 → <c>{body, hands}</c>（**同一条记录里的两个 id**）｜下装 → <c>{feet}</c>｜头 → <c>{head}</c>
-/// </summary>
+/// 作者自己做的一件「可穿的东西」；Parts 是它填 bot appearance 的哪几个槽：上装 {body, hands}（同一条记录里的两个 id）｜下装 {feet}｜头 {head}。
 public sealed record WearRow(string Key, string Kind, string Zh, string En,
                              Dictionary<string, string> Parts);
 
-/// <summary>
-/// 扫这个模组自己注册的可穿戴内容，**保留 WTT 的分组**。
-///
-/// 形状是对着 BinaryDimensionStore 的真数据（clothing.json 34 条）确认的，不是照文档抄的：
-///   <c>CustomClothing\*.json</c> 是**数组**，每条带 <c>type</c>：
-///     <c>type=top</c>    17 条 → <c>topId</c> ＋ <c>handsId</c>（17/17 都有 handsId，一条不缺）
-///     <c>type=bottom</c> 17 条 → <c>bottomId</c>
-///   <c>CustomHeads\*.json</c> 和 <c>CustomVoices\*.json</c> 是**字典**：id → <c>{ locales: {en,ch}, … }</c>
-///   （语音的槽和别的部位同形，也是 <c>id → 权重</c>，所以替换/恢复那套机制原样能用）
-///
-/// **"上装和手出自同一条记录"这件事必须留住** —— <see cref="ModLooks"/> 把它们拍平成一件一件，
-/// 那样界面就没法告诉作者「换了上装不换手，游戏里那台 NPC 会露出中空的手臂」。
-/// </summary>
+/// 扫这个模组自己注册的可穿戴内容，保留 WTT 的分组：CustomClothing\*.json 是数组，每条带 type（top → topId + handsId，bottom → bottomId）；
+/// CustomHeads\*.json、CustomVoices\*.json 是字典 id → { locales: {en,ch}, … }（语音的槽和别的部位同形，也是 id → 权重）。
+/// ⚠️ 「上装和手出自同一条记录」必须留住（ModLooks 把它们拍平了）：界面靠它告诉作者「换了上装不换手，NPC 会露出中空的手臂」。
 public static class ModWear
 {
     public static List<WearRow> Scan(string modDbDir)
@@ -31,8 +16,7 @@ public static class ModWear
         var list = new List<WearRow>();
         if (modDbDir.Length == 0) return list;
         Clothing(Path.Combine(modDbDir, "CustomClothing"), list);
-        // 头和语音的配置文件形状一模一样（都是 id → {locales:{en,ch}, …} 的字典），
-        // 差别只在放哪个槽，所以共用一个读法
+        // 头和语音的配置文件同形（id → {locales:{en,ch}, …} 的字典），只差放哪个槽，共用一个读法
         Simple(Path.Combine(modDbDir, "CustomHeads"), "head", list);
         Simple(Path.Combine(modDbDir, "CustomVoices"), "voice", list);
         return list;
@@ -47,21 +31,20 @@ public static class ModWear
             {
                 if (e.ValueKind != JsonValueKind.Object) continue;
                 var parts = new Dictionary<string, string>(StringComparer.Ordinal);
-                Put(parts, "body", Str(e, "topId"));
-                Put(parts, "hands", Str(e, "handsId"));
-                Put(parts, "feet", Str(e, "bottomId"));
+                Put(parts, "body", ReadOnlyJson.Str(e, "topId"));
+                Put(parts, "hands", ReadOnlyJson.Str(e, "handsId"));
+                Put(parts, "feet", ReadOnlyJson.Str(e, "bottomId"));
                 if (parts.Count == 0) continue;              // 一个 id 都没有的条目，跳过
                 var (zh, en) = Loc(e, obj: true);
-                // key 用 suiteId：同一条记录的 top/hands 共用一个 key，界面才认得出"这俩是一套"。
-                // 万一没有 suiteId（别的模组不一定填），退回第一个部位 id，总归是唯一的。
-                var key = Str(e, "suiteId");
+                // key 用 suiteId（同一条记录的 top / hands 共用一个 key，界面才认得出是一套）；没有 suiteId 退回第一个部位 id
+                var key = ReadOnlyJson.Str(e, "suiteId");
                 if (key.Length == 0) key = parts.Values.First();
-                list.Add(new WearRow(key, Str(e, "type") == "bottom" ? "bottom" : "top", zh, en, parts));
+                list.Add(new WearRow(key, ReadOnlyJson.Str(e, "type") == "bottom" ? "bottom" : "top", zh, en, parts));
             }
         }
     }
 
-    /// <summary>头 / 语音：文件是**字典** <c>id → {locales:{en,ch}, …}</c>，一条只填一个槽。</summary>
+    /// 头 / 语音：文件是字典 id → {locales:{en,ch}, …}，一条只填一个槽。
     static void Simple(string dir, string slot, List<WearRow> list)
     {
         foreach (var root in Roots(dir))
@@ -71,7 +54,7 @@ public static class ModWear
             {
                 if (p.Value.ValueKind != JsonValueKind.Object) continue;
                 var (zh, en) = Loc(p.Value, obj: false);
-                var fb = Str(p.Value, "name");               // 没写 locales 时拿 name 兜底
+                var fb = ReadOnlyJson.Str(p.Value, "name");  // 没写 locales 时拿 name 兜底
                 list.Add(new WearRow(p.Name, slot,
                     zh.Length > 0 ? zh : fb.Length > 0 ? fb : p.Name,
                     en.Length > 0 ? en : fb.Length > 0 ? fb : p.Name,
@@ -83,7 +66,7 @@ public static class ModWear
     static void Put(Dictionary<string, string> d, string slot, string id)
     { if (id.Length > 0) d[slot] = id; }
 
-    /// <param name="obj">true = 服装那种 <c>{"ch":{"name":…}}</c>；false = 头那种 <c>{"ch":"…"}</c></param>
+    /// 中英名；obj = true 是服装那种 {"ch":{"name":…}}，false 是头那种 {"ch":"…"}
     static (string Zh, string En) Loc(JsonElement e, bool obj)
     {
         if (!e.TryGetProperty("locales", out var l) || l.ValueKind != JsonValueKind.Object) return ("", "");
@@ -94,10 +77,10 @@ public static class ModWear
     {
         if (!locales.TryGetProperty(lang, out var v)) return "";
         if (!obj) return v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
-        return v.ValueKind == JsonValueKind.Object ? Str(v, "name") : "";
+        return v.ValueKind == JsonValueKind.Object ? ReadOnlyJson.Str(v, "name") : "";
     }
 
-    /// <summary>目录里每个 json 的根元素。坏文件跳过 —— 一个读不动不该让整个模块打不开。</summary>
+    /// 目录里每个 json 的根元素；坏文件跳过（一个读不动不该让整个模块打不开）。
     static IEnumerable<JsonElement> Roots(string dir)
     {
         if (!Directory.Exists(dir)) yield break;
@@ -109,7 +92,4 @@ public static class ModWear
             using (doc) yield return doc.RootElement.Clone();
         }
     }
-
-    static string Str(JsonElement e, string k) =>
-        e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
 }

@@ -2,32 +2,22 @@ using System.Text.Json;
 
 namespace VisitAPI.Quests;
 
-/// <summary>一个槽位。<c>Max</c> 只有弹药盒那种堆叠槽才有意义（其余是 0）。</summary>
+/// 一个槽位。Max 只有弹药盒那种堆叠槽才有意义（其余是 0）。
 public sealed record SlotDef(string Name, bool Required, int Max, HashSet<string> Filter);
 
-/// <summary>
-/// 物品模板里我们用得上的那一小撮字段。
-/// <c>Stack</c> = StackSlots（弹药盒，**买了必须带货**）；
-/// <c>Mods</c> = Slots + Chambers + Cartridges（能挂子件的其余槽位，空着是正常的——原版就卖空弹匣）。
-/// <c>W</c>/<c>H</c> = 物品在背包里占几格，货架预览照这个铺。
-/// </summary>
+/// 物品模板里用得上的那一小撮字段：Stack = StackSlots（弹药盒，买了必须带货）；Mods = Slots + Chambers + Cartridges
+/// （能挂子件的其余槽位，空着正常，原版就卖空弹匣）；W / H = 物品在背包里占几格（货架预览照这个铺）。
 public sealed record ItemDef(string Id, string Name, string Parent,
                              List<SlotDef> Stack, List<SlotDef> Mods, int W, int H);
 
-/// <summary>
-/// <c>templates\items.json</c> 的瘦身索引。
-///
-/// 那个文件 **18.7 MB**，整解一次就得几秒，所以只抽我们真用得上的字段并缓存住。
-/// 为什么非要它不可：货架校验有一条**只有它答得出来**——
-/// <b>弹药盒是容器，assort 里只写盒子、不写里面的弹，玩家买到手就是个空盒</b>，
-/// 而服务端从头到尾一个错都不报。要判这条就得知道"这个 tpl 有没有堆叠槽、能装什么、装几发"。
-/// </summary>
+/// templates\items.json 的瘦身索引（那个文件约 18.7 MB，整解要几秒，只抽用得上的字段并缓存）。货架校验「弹药盒只写盒子不写弹，
+/// 玩家买到空盒、服务端不报错」只有它答得出：要知道这个 tpl 有没有堆叠槽、能装什么、装几发。
 public sealed class ItemIndex
 {
     readonly string _db, _eft;
     Dictionary<string, ItemDef>? _map;
     string? _revision;
-    /// <param name="eftRoot">给了就把模组离线注册的物品也认进来（见 <see cref="ModItems"/>）；空串 = 只有原版</param>
+    /// eftRoot 给了就把模组离线注册的物品也认进来（见 ModItems）；空串 = 只有原版
     public ItemIndex(string databaseDir, string eftRoot = "") { _db = databaseDir; _eft = eftRoot; }
 
     public bool Ok => Map().Count > 0;
@@ -42,7 +32,7 @@ public sealed class ItemIndex
 
     public ItemDef? Get(string tpl) => Map().GetValueOrDefault(tpl);
 
-    /// <summary>是不是弹药盒那种"买了必须带货"的容器。</summary>
+    /// 是不是弹药盒那种「买了必须带货」的容器。
     public bool IsStackBox(string tpl) => Get(tpl)?.Stack.Count > 0;
 
     Dictionary<string, ItemDef> Load()
@@ -56,21 +46,15 @@ public sealed class ItemIndex
             if (e.Value.ValueKind != JsonValueKind.Object) continue;
             var props = e.Value.TryGetProperty("_props", out var pr) ? pr : default;
             properties[e.Name] = props;
-            // ⚠️ 槽位一共**四个数组**，别只读前两个：
-            //   Slots      改装件（枪口/握把…）
-            //   StackSlots 堆叠容器（弹药盒）—— 只有它属于"买了必须带货"
-            //   Chambers   膛内那一发（slotId = patron_in_weapon）
-            //   Cartridges 弹匣容量
-            // 实测漏掉 Chambers 会把原版普拉波货架里一件上了膛的枪误判成"子件塞错槽"。
-            // 占格：Width/Height 是**裸物品**的尺寸，武器还要加上 ExtraSize* ——
-            // 那几个是"装了配件之后往外撑出去几格"。只取 Width/Height 的话，
-            // 一把带枪管和枪托的步枪会画成 1 格，和游戏里差得远。
-            d[e.Name] = Definition(e.Name, Str(e.Value, "_name"), Str(e.Value, "_parent"), props);
+            // ⚠️ 槽位一共四个数组，别只读前两个：Slots 改装件、StackSlots 堆叠容器（弹药盒，只有它属于「买了必须带货」）、
+            // Chambers 膛内那一发（slotId = patron_in_weapon，漏了它原版货架上了膛的枪会被判成子件塞错槽）、Cartridges 弹匣容量。
+            // 占格：Width / Height 是裸物品的尺寸，武器还要加 ExtraSize*（装了配件往外撑出去几格），不加的话带枪管枪托的步枪画成 1 格。
+            d[e.Name] = Definition(e.Name, ReadOnlyJson.Str(e.Value, "_name"), ReadOnlyJson.Str(e.Value, "_parent"), props);
         }
         var pending = ModItems.Scan(_eft).Where(m => !d.ContainsKey(m.Id)).ToList();
         while (pending.Count > 0)
         {
-            var resolved = pending.Where(m => m.Template != null || d.ContainsKey(m.CloneOf)).ToList();
+            var resolved = pending.Where(m => m.OwnTemplate || d.ContainsKey(m.CloneOf)).ToList();
             if (resolved.Count == 0) break;
             foreach (var m in resolved)
             {
@@ -106,12 +90,12 @@ public sealed class ItemIndex
         foreach (var s in arr.EnumerateArray())
         {
             if (s.ValueKind != JsonValueKind.Object) continue;
-            list.Add(new SlotDef(Str(s, "_name"), Bool(s, "_required"), Int(s, "_max_count"), Filter(s)));
+            list.Add(new SlotDef(ReadOnlyJson.Str(s, "_name"), Bool(s, "_required"), Int(s, "_max_count"), Filter(s)));
         }
         return list;
     }
 
-    /// <summary>槽位允许装的 tpl。结构是 <c>_props.filters[0].Filter[]</c>。</summary>
+    /// 槽位允许装的 tpl（结构是 _props.filters[0].Filter[]）。
     static HashSet<string> Filter(JsonElement slot)
     {
         var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -125,8 +109,6 @@ public sealed class ItemIndex
         return set;
     }
 
-    static string Str(JsonElement e, string k) =>
-        e.ValueKind == JsonValueKind.Object && e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
     static bool Bool(JsonElement e, string k) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.True;
     static int Int(JsonElement e, string k) =>

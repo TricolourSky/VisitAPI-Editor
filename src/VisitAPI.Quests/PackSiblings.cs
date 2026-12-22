@@ -3,11 +3,8 @@ using VisitAPI.Packs;
 
 namespace VisitAPI.Quests;
 
-/// <summary>
-/// 兄弟包（09-23 内容包）：同一模组 <c>packs\</c> 下别的包里的任务 id → 包名。
-/// 校验用：前置指过去不算「找不到」（插件把所有包合起来加载），同一个 id 两边都有另报 <c>dup_id_pack</c>。
-/// 只读每份文件顶层的键，不解析整条任务；按文件清单和时间戳缓存一份。
-/// </summary>
+/// 兄弟包：同一模组 packs\ 下别的包里的任务 id → 包名。校验用：前置指过去不算「找不到」（服务端把所有包合起来加载），同一个 id 两边都有另报 dup_id_pack。
+/// 只读每份文件顶层的键、不解析整条任务；按文件清单和时间戳缓存。
 public static class PackSiblings
 {
     static readonly JsonDocumentOptions Lenient = new() { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
@@ -23,7 +20,7 @@ public static class PackSiblings
             .Where(p => !string.Equals(Path.GetFullPath(Path.TrimEndingDirectorySeparator(p.Folder)), me, StringComparison.OrdinalIgnoreCase))
             .ToList();
         var files = others.SelectMany(p => PackLayout.DataFiles(p, "quests").Select(f => (p, f))).ToList();
-        var key = me + "|" + ReadOnlyJson.Revision(files.Select(x => x.f).Append(mod));
+        var key = me + "|" + ReadOnlyJson.Revision(files.Select(x => x.f));
         if (_cache is { } cached && cached.Key == key) return cached.Ids;
         foreach (var (p, f) in files)
             try

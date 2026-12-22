@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- 5.0 新语法的剧本读写（.dlg 只写中文 + 每种语言一个 .loc）。
+         解析不自己写：直接链 VisitAPI 5.0 编译器的那一份，编辑器看到的意思 = 编译器编的意思。
+         4.1.6 的旧写法也不自己读：链转换器（VisitAPI 5.0 的 tools\DlgConvert）那一份，在内存里转成新写法再读（见下面）。 -->
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>VisitAPI.Script</AssemblyName>
+    <RootNamespace>VisitAPI.Script</RootNamespace>
+    <!-- 编译器源码在哪：默认是两个仓库并排放，VisitAPI 那个文件夹叫 `VisitAPI 5.0`。放在别处就用 -p:CompilerSrc=… 指过去 -->
+    <CompilerSrc Condition="'$(CompilerSrc)' == ''">$(MSBuildThisFileDirectory)..\..\..\VisitAPI 5.0\Compiler</CompilerSrc>
+    <!-- 4.1.6 剧本转换器（VisitAPI 5.0 的 tools\DlgConvert）源码在哪：同上，挪了位置用 -p:ConverterSrc=… -->
+    <ConverterSrc Condition="'$(ConverterSrc)' == ''">$(MSBuildThisFileDirectory)..\..\..\VisitAPI 5.0\tools\DlgConvert</ConverterSrc>
+  </PropertyGroup>
+
+  <!-- 读法（DlgParser）和编法（Build + 各 Emitter，保存即编译用）都链编译器那一份；只有命令行入口 Program.cs 不要 -->
+  <ItemGroup>
+    <Compile Include="$(CompilerSrc)\*.cs" Exclude="$(CompilerSrc)\Program.cs" LinkBase="Compiler" />
+  </ItemGroup>
+
+  <!-- 「4.1.6 剧本一键转成 5.0」：转换器也只有一份 —— 链 dlgconvert 的源码（旧语法解析 OldDlgParser、新写法 NewDlgWriter、任务名 QuestAliases），
+       只有命令行入口 Program.cs 不要；编辑器照它的 Main 在内存里转（ScriptConvert），转出来和 dlgconvert 写的一字不差 -->
+  <ItemGroup>
+    <Compile Include="$(ConverterSrc)\*.cs" Exclude="$(ConverterSrc)\Program.cs" LinkBase="Converter" />
+  </ItemGroup>
+
+  <!-- 内容包的布局（什么算一个包、包里各文件夹叫什么）：编辑器自己的一份。保存即编译、导入 4.1.6 也要用，所以链在这里（Quests / Server 经引用拿到）；
+       VisitAPI 5.0 服务端有自己的 ContentPacks.cs，不链这里 -->
+  <ItemGroup>
+    <Compile Include="..\VisitAPI.Packs\*.cs" LinkBase="Packs" />
+  </ItemGroup>
+
+</Project>

@@ -2,12 +2,7 @@ using System.Text.Json.Nodes;
 
 namespace VisitAPI.Quests;
 
-/// <summary>
-/// bot 外观的校验。和任务那边一样，<b>只回码和参数，人话在界面的中英表里</b>。
-///
-/// 这几条不是凭空想的，全是"服务端不会报错、进游戏才发现没生效"的那一类 ——
-/// 也正是编辑器存在的意义：把踩过的坑变成保存前的拦截。
-/// </summary>
+/// bot 外观的校验：拦「服务端不报错、进游戏才发现没生效」的坑；只回码和参数，人话在界面的中英表里。
 public static class BotLookValidator
 {
     public static List<Issue> Run(BotLookStore looks, Customization cat, IReadOnlyList<string> botTypes)
@@ -16,11 +11,8 @@ public static class BotLookValidator
         var slotOf = cat.SlotById();
         var res = new List<Issue>();
 
-        // ⚠️ **没有 SPT 数据时绝不能照常校验。**
-        // bot 类型表和原生外观表都来自 SPT_Data，找不到游戏目录时两张表都是空的 ——
-        // 照常跑的话每个文件都会被判成"不认识的 bot 类型"、每个原生 id 都被判成"不存在"。
-        // 实测过一次：40 个文件报出 **691 条全是假警报**。
-        // 消不掉的警告只会把作者训练成无视所有警告，所以这里只说一句"没法校验"就收手。
+        // ⚠️ 没有 SPT 数据时不能照常校验：bot 类型表和原生外观表都来自 SPT_Data，找不到游戏目录时都是空的，
+        // 照常跑每个文件都成「不认识的 bot 类型」、每个原生 id 都成「不存在」（全是假警报），所以只说一句「没法校验」。
         var canCheckTypes = known.Count > 0;
         var canCheckIds = cat.HasSpt;
         if (!canCheckTypes || !canCheckIds) res.Add(new Issue("warn", "", "bot_no_sptdata", []));
@@ -43,7 +35,7 @@ public static class BotLookValidator
                     // 权重不依赖任何外部数据，什么时候都能查
                     if (weight <= 0) res.Add(Err(file, "bot_bad_weight", id, weight.ToString()));
                 }
-            // 一个条目都没有的文件不会让游戏出错，但它百分之百不是作者想要的结果
+            // 一个条目都没有的文件游戏不报错，但肯定不是作者想要的
             if (total == 0 && !(obj["inventory"] is JsonObject inventory && inventory.Count > 0)) res.Add(new Issue("warn", file, "bot_empty", [type]));
         }
 
@@ -51,10 +43,7 @@ public static class BotLookValidator
         return res;
     }
 
-    /// <summary>
-    /// 文件名必须**逐字符**等于某个真实 bot 类型。
-    /// 大小写不对单独报一条：那是最容易犯、也最容易改的（<c>bossKilla.json</c> → <c>bosskilla.json</c>）。
-    /// </summary>
+    /// 文件名必须逐字符等于某个真实 bot 类型；大小写不对单独报一条（最容易犯也最容易改：bossKilla.json → bosskilla.json）。
     static void CheckName(List<Issue> res, string file, string type, HashSet<string> known)
     {
         if (known.Contains(type)) return;

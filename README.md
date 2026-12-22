@@ -53,6 +53,27 @@ The editor opens in its own window using the WebView2 runtime that comes with Wi
 - Saving a script only changes the lines you edited; comments, blank lines and layout stay as they are. Translation files (`.loc`) are rewritten as a whole, so don't add comments to them by hand.
 - You can also save quests under another mod, but SPT doesn't read quest files on its own, so that mod has to load them. VisitAPI only reads the content packs in its own `packs\` folder.
 
+## Build from source
+
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) and [Node.js](https://nodejs.org/) 22.12 or newer.
+
+The script compiler lives in the VisitAPI repository, and the editor is built with that same source. Keep the two repositories side by side, with the VisitAPI folder named `VisitAPI 5.0`:
+
+```powershell
+git clone https://github.com/TricolourSky/VisitAPI "VisitAPI 5.0"
+git clone https://github.com/TricolourSky/VisitAPI-Editor
+cd VisitAPI-Editor
+.\build.ps1        # produces publish\VisitAPI.Editor.exe
+```
+
+| In `src\` | What it is |
+|---|---|
+| `VisitAPI.Web` | the interface (Svelte), embedded into the exe once built |
+| `VisitAPI.Server` | the window and the local web server; the exe comes from here |
+| `VisitAPI.Script` | reads, writes and builds scripts, using `Compiler\` and `tools\DlgConvert\` from the VisitAPI repository |
+| `VisitAPI.Quests` | reads, writes and checks quests, bot outfits, trader stock and backups |
+| `VisitAPI.Packs` | what counts as a content pack and how its folders are laid out |
+
 ## License
 
 [MIT](LICENSE) · © 2026 TricolourSky

@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 
 namespace VisitAPI.Quests;
 
-/// <summary>Validate eagerly and edit values without normalizing unrelated JSON.</summary>
+/// 读 JSON 先查重复键（有就抛）；改值时只替换改过的那几段，别的原样不动（不重排整份）。
 public static class JsonPreserve
 {
     public static JsonNode? Parse(string text)
@@ -21,8 +21,8 @@ public static class JsonPreserve
         return JsonNode.Parse(text);
     }
 
-    // The browser's baseline may contain rounded integers. Only values actually edited
-    // by the user may replace the original server values, including extension fields.
+    /// 三方合并：盘上原值 + 浏览器拿到时的 baseline + 编辑后的。⚠️ baseline 里的大整数可能被浏览器舍入过，
+    /// 只有用户真改过的值才替换盘上原值（扩展字段也一样）。
     public static JsonNode? Merge(JsonNode? original, JsonNode? baseline, JsonNode? edited)
     {
         if (JsonNode.DeepEquals(baseline, edited)) return original?.DeepClone();
@@ -33,7 +33,7 @@ public static class JsonPreserve
             foreach (var (key, value) in after)
             {
                 if (!before.TryGetPropertyValue(key, out var prev)) { result[key] = value?.DeepClone(); continue; }
-                // 盘上已经没有这个键（强制覆盖时被别处删掉）、用户又没动它：保持「已删」，别把它写成 null（10-29；任务 / 文案 / 货架 / BOT 四个口都经这里）
+                // 盘上已经没有这个键（强制覆盖时被别处删掉）、用户又没动它：保持「已删」，别写成 null（任务 / 文案 / 货架 / BOT 四个口都经这里）
                 if (!disk.ContainsKey(key) && JsonNode.DeepEquals(prev, value)) continue;
                 result[key] = Merge(disk[key], prev, value);
             }
@@ -64,6 +64,7 @@ public static class JsonPreserve
     static string? Identity(JsonNode? value) => value is JsonObject obj
         ? (obj["_id"] ?? obj["id"]) is JsonValue v && v.TryGetValue<string>(out var id) ? id : null : null;
 
+    /// 把 edited 写回 source：只替换变了的那几段，别的字节原样。
     public static string Rewrite(string source, JsonNode? edited, JsonFile.Style? style)
     {
         var original = Parse(source);
@@ -106,7 +107,7 @@ public static class JsonPreserve
         changes.Add((start, (int)r.BytesConsumed, after == null ? "null" : Reindent(JsonFile.Render(after, style), bytes, start, style)));
     }
 
-    /// <summary>整段替换的值是从第 0 列渲染的：把它所在那一行的缩进补到后续各行前面，落盘后内层行的深度才和周围一致（10-29；只影响排版，内容本来就对）。</summary>
+    /// 整段替换的值是从第 0 列渲染的：把它所在那一行的缩进补到后续各行前面，落盘后内层行的深度才和周围一致（只影响排版）。
     static string Reindent(string text, byte[] bytes, int start, JsonFile.Style? style)
     {
         var nl = (style ?? JsonFile.Style.Default).NewLine;
