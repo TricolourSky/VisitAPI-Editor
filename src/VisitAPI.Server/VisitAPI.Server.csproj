@@ -11,7 +11,7 @@
     <AssemblyName>VisitAPI.Editor</AssemblyName>
     <RootNamespace>VisitAPI.Server</RootNamespace>
     <!-- 每版改了什么写在 GitHub 的 Releases 里 -->
-    <Version>1.4.0</Version>
+    <Version>1.4.1</Version>
     <!-- 构建时间写进程序集版本号（拼成 1.4.0+b261210-0326 这样，UTC）。
          不能靠读 exe 的文件修改时间：用户从 Release 下载后那个时间会变成下载时间，显示的版本就是假的。 -->
     <SourceRevisionId>b$([System.DateTime]::UtcNow.ToString("yyMMdd-HHmm"))</SourceRevisionId>

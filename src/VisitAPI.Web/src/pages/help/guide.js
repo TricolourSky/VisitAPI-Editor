@@ -476,7 +476,7 @@ raid Sandbox (95.4, 22.84, -3.98)  -&gt; accept 65f0e1c2…  auto  if 65f0e1c2�
 <p>备份每存一次就被新的盖掉，<b>只有上一版</b>，没有第二版第三版。
   要留长期版本，还是得靠你自己复制一份，或者用 Git 之类的东西。</p>`,
     g_hint:'提示小窗：走到某处、任务到某一步，屏幕右边弹一张小卡',
-    g_hint_b:`<p>战局里屏幕右侧那张<b>带计时条的小卡</b>（原版新手教程用的那种）：一行标题、一段正文，15 秒后自己收。
+    g_hint_b:`<p>战局里屏幕右侧那张<b>带计时条的小卡</b>（原版新手教程用的那种）：一行标题、一段正文，30 秒后自己收。
   要装 VisitAPI 5.0。<b>藏身处和主菜单里没有这个窗</b>——在那儿发生的（任务状态变了、对话说完了），等下一局玩家能动了再弹。</p>
 <p>顶栏 06「提示窗」。左边五根绳，一种时机一根：<b>进图 / 走到某处 / 任务状态 / 目标打勾 / 对话走到</b>。
   绳上夹着的每张便签就是一条提示，点一张，右边就是它。三步：</p>
@@ -1096,7 +1096,7 @@ and the ticket says how many translations come with it.</p>
 For long-term versions you still want your own copies, or something like Git.</p>`,
     g_hint:'Hint windows: a small card on the right when the player gets somewhere or a quest moves on',
     g_hint_b:`<p>The <b>small card with a timer bar</b> on the right of the screen in a raid (the one the stock tutorial uses): a title, a
-  paragraph, gone after 15 seconds. Needs VisitAPI 5.0. <b>The hideout and the menus don't have this window</b> — what happens there
+  paragraph, gone after 30 seconds. Needs VisitAPI 5.0. <b>The hideout and the menus don't have this window</b> — what happens there
   (a quest changes status, a conversation ends) shows in the next raid, once the player can move.</p>
 <p>Tab 06 in the top bar, “Hints”. Five lines on the left, one per kind of moment: <b>On entry / At a spot / Quest status /
   Objective done / Talk reached</b>. Every note clipped to a line is one hint; click one and the right side is that note. Three steps:</p>

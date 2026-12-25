@@ -8,7 +8,7 @@
 
 让**不写代码的人**也能给 SPT 写剧情。它和 [VisitAPI](https://github.com/TricolourSky/VisitAPI) 框架配套：在这里写，保存时直接编进内容包，由 VisitAPI 放进游戏。
 
-> 当前版本 **1.4.0**，配 VisitAPI 1.4.0 和 SPT 5.0.0。
+> 当前版本 **1.4.1**，配 VisitAPI 1.4.1 和 SPT 5.0.0。
 >
 > 还在用 SPT 4.1.x，请装 [1.3.7](https://github.com/TricolourSky/VisitAPI-Editor/releases/tag/V1.3.7)。
 

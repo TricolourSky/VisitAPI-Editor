@@ -8,7 +8,7 @@
 
 It lets **people who don't write code** write stories for SPT. It is the companion to the [VisitAPI](https://github.com/TricolourSky/VisitAPI) framework: write here, and saving builds your work straight into a content pack that VisitAPI loads into the game.
 
-> Current version **1.4.0**, for VisitAPI 1.4.0 and SPT 5.0.0.
+> Current version **1.4.1**, for VisitAPI 1.4.1 and SPT 5.0.0.
 >
 > Still on SPT 4.1.x? Use [1.3.7](https://github.com/TricolourSky/VisitAPI-Editor/releases/tag/V1.3.7).
 
